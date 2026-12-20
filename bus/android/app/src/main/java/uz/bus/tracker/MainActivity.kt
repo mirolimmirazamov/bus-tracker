@@ -199,7 +199,9 @@ fun postWait(route: Int, p: GeoPoint) {
 @Composable fun Login(onOk: (String) -> Unit) {
     val sc = rememberCoroutineScope()
     var u by remember { mutableStateOf("") }; var p by remember { mutableStateOf("") }
-    var reg by remember { mutableStateOf(false) }; var msg by remember { mutableStateOf("") }
+    var reg by remember { mutableStateOf(false) }; var driverReg by remember { mutableStateOf(false) }
+    var busNumber by remember { mutableStateOf("") }
+    var msg by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     Backdrop {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(24.dp),
@@ -212,20 +214,42 @@ fun postWait(route: Int, p: GeoPoint) {
             Glass(Modifier.fillMaxWidth(), 30.dp) {
                 Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        GChip("Kirish", on = !reg) { reg = false; msg = "" }
-                        GChip("Ro'yxatdan o'tish", on = reg) { reg = true; msg = "" }
+                        GChip("Kirish", on = !reg) { reg = false; driverReg = false; msg = "" }
+                        GChip("Ro'yxatdan o'tish", on = reg) { reg = true; driverReg = false; msg = "" }
                     }
                     GField(u, { u = it }, "Login", Icons.Rounded.Person)
                     GField(p, { p = it }, "Parol", Icons.Rounded.Lock, pass = true)
-                    if (msg.isNotEmpty()) Text(msg, color = Color(0xFFFCA5A5))
-                    GAction(if (reg) "Yo'lovchi akkaunti yaratish" else "Kirish", enabled = !busy) {
+                    if (reg && driverReg) GField(busNumber, { busNumber = it }, "Avtobus raqami", Icons.Rounded.DirectionsBus)
+                    if (reg) {
+                        Text(
+                            if (driverReg) "Yo'lovchi sifatida ro'yxatdan o'tish" else "Haydovchi sifatida ro'yxatdan o'tish",
+                            color = Accent, fontWeight = FontWeight.Bold,
+                            modifier = Modifier.clickable { driverReg = !driverReg; msg = "" }.padding(vertical = 6.dp)
+                        )
+                    }
+                    if (msg.isNotEmpty()) Text(msg, color = if (msg.contains("yuborildi", true)) Accent else Color(0xFFFCA5A5))
+                    GAction(
+                        if (!reg) "Kirish" else if (driverReg) "Haydovchilik arizasini yuborish" else "Yo'lovchi akkaunti yaratish",
+                        enabled = !busy
+                    ) {
                         sc.launch {
                             busy = true
                             runCatching {
                                 io {
-                                    Api.signIn(u.trim(), p, reg)
+                                    val role = Api.signIn(u.trim(), p, reg)
+                                    if (reg && driverReg) {
+                                        if (busNumber.isBlank()) throw Exception("Avtobus raqamini kiriting")
+                                        Api.call("POST", "/driver/request", JSONObject().put("bus_number", busNumber.trim()))
+                                        Api.logout()
+                                        "pending"
+                                    } else role
                                 }
-                            }.onSuccess(onOk).onFailure { msg = it.message ?: "Xato" }
+                            }.onSuccess { result ->
+                                if (result == "pending") {
+                                    msg = "Arizangiz yuborildi. Admin tasdiqlashini kuting."
+                                    reg = false; driverReg = false; busNumber = ""; p = ""
+                                } else onOk(result)
+                            }.onFailure { msg = it.message ?: "Xato" }
                             busy = false
                         }
                     }
