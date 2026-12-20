@@ -88,6 +88,44 @@ object Api {
         save(); return role
     }
 
+    // ---------- telefon raqamini SMS OTP bilan tasdiqlash ----------
+    fun sendPhoneOtp(rawPhone: String) {
+        val digits = rawPhone.filter { it.isDigit() }
+        val phone = when {
+            rawPhone.trim().startsWith("+") -> "+" + digits
+            digits.startsWith("998") -> "+$digits"
+            digits.length == 9 -> "+998$digits"
+            else -> throw Exception("Telefon raqamni +998 XX XXX XX XX formatida kiriting")
+        }
+        if (!Regex("^\\+[1-9][0-9]{7,14}$").matches(phone)) throw Exception("Telefon raqam noto'g'ri")
+        http("PUT", Config.SUPABASE_URL + "/auth/v1/user",
+            JSONObject().put("phone", phone).toString(), auth = true)
+    }
+
+    fun verifyPhoneOtp(rawPhone: String, code: String): String {
+        val digits = rawPhone.filter { it.isDigit() }
+        val phone = when {
+            rawPhone.trim().startsWith("+") -> "+" + digits
+            digits.startsWith("998") -> "+$digits"
+            digits.length == 9 -> "+998$digits"
+            else -> throw Exception("Telefon raqam noto'g'ri")
+        }
+        if (!Regex("^[0-9]{6}$").matches(code.trim())) throw Exception("SMS kod 6 ta raqamdan iborat bo'lishi kerak")
+        val verified = JSONObject(http("POST", Config.SUPABASE_URL + "/auth/v1/verify",
+            JSONObject().put("phone", phone).put("token", code.trim()).put("type", "phone_change").toString(), auth = false))
+        if (verified.has("access_token")) {
+            token = verified.getString("access_token")
+            if (verified.has("refresh_token")) refreshTok = verified.getString("refresh_token")
+            exp = System.currentTimeMillis() / 1000 + verified.optLong("expires_in", 3600)
+        }
+        val pr = JSONArray(http("GET", rest("profiles?select=role,bus_number&id=eq.$uid")))
+        if (pr.length() == 0) throw Exception("Profil topilmadi")
+        role = pr.getJSONObject(0).getString("role")
+        bus = pr.getJSONObject(0).optString("bus_number", "")
+        save()
+        return role
+    }
+
     // ---------- ilova so'rovlari ----------
     fun call(method: String, path: String, body: JSONObject? = null): Any {
         ensureFresh()
