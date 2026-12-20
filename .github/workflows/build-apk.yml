@@ -3,7 +3,7 @@ name: Build BusTracker APK
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'feature/bustracker-unified-roles-map']
   workflow_dispatch:
 
 permissions:
