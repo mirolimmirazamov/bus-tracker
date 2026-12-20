@@ -503,13 +503,18 @@ fun postWait(route: Int, p: GeoPoint) {
 @Composable fun Admin(onLogout: () -> Unit) {
     val sc = rememberCoroutineScope()
     var users by remember { mutableStateOf(listOf<JSONObject>()) }
+    var requests by remember { mutableStateOf(listOf<JSONObject>()) }
     var routes by remember { mutableStateOf(listOf<JSONObject>()) }
     var tab by remember { mutableStateOf(0) }
     var msg by remember { mutableStateOf("") }
     var u by remember { mutableStateOf("") }; var p by remember { mutableStateOf("") }; var bn by remember { mutableStateOf("") }
     var rn by remember { mutableStateOf("") }; var st by remember { mutableStateOf("") }
     fun refresh() = sc.launch {
-        runCatching { users = io { (Api.call("GET", "/admin/users") as JSONArray).list() }; routes = loadRoutes() }
+        runCatching {
+            users = io { (Api.call("GET", "/admin/users") as JSONArray).list() }
+            requests = io { (Api.call("GET", "/admin/driver-requests") as JSONObject).getJSONArray("requests").list() }
+            routes = loadRoutes()
+        }
             .onFailure { msg = it.message ?: "Xato" }
     }
     fun act(f: () -> Any) = sc.launch { msg = ""; runCatching { io(f) }.onFailure { msg = it.message ?: "Xato" }; refresh() }
@@ -543,6 +548,23 @@ fun postWait(route: Int, p: GeoPoint) {
                         if (msg.isNotEmpty()) Text(msg, color = Color(0xFFFCA5A5))
                         GAction("Haydovchi qo'shish", Icons.Rounded.Add) {
                             act { Api.call("POST", "/admin/drivers", JSONObject().put("username", u).put("password", p).put("bus_number", bn)) }
+                        }
+                    }
+                }
+                Glass(Modifier.fillMaxWidth(), 28.dp) {
+                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("Haydovchilik arizalari · ${requests.size}", color = Color.White, fontWeight = FontWeight.Bold)
+                        if (requests.isEmpty()) Text("Kutilayotgan arizalar yo'q", color = Soft, fontSize = 13.sp)
+                        requests.forEach { req ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("Avtobus: ${req.optString("bus_number")}", color = Color.White)
+                                    Text("Foydalanuvchi ID: ${req.optString("user_id").take(8)}…", color = Soft, fontSize = 11.sp)
+                                }
+                                TextButton(onClick = { act {
+                                    Api.call("POST", "/admin/driver-requests/${req.getString("id")}/approve")
+                                } }) { Text("Tasdiqlash", color = Accent) }
+                            }
                         }
                     }
                 }
