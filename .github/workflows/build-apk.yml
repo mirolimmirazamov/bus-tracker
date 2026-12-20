@@ -1,5 +1,5 @@
 
-name: Build BusTracker APK # rebuild latest BusTracker route-time updates
+name: Build BusTracker APK # build SMS phone OTP registration
 
 on:
   push:
