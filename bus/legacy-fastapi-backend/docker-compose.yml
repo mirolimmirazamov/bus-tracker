@@ -1,0 +1,10 @@
+services:
+  api:
+    build: .
+    ports: ["8000:8000"]
+    environment:
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?ADMIN_PASSWORD ni o'rnating}
+    volumes: ["busdata:/data"]
+    restart: unless-stopped
+volumes:
+  busdata:

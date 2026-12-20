@@ -1,0 +1,539 @@
+package uz.bus.tracker
+
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.Drawable
+import android.location.LocationManager
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Logout
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import kotlinx.coroutines.*
+import org.json.*
+import org.osmdroid.config.Configuration
+import org.osmdroid.events.MapEventsReceiver
+import org.osmdroid.tileprovider.tilesource.OnlineTileSourceBase
+import org.osmdroid.tileprovider.tilesource.TileSourceFactory
+import org.osmdroid.util.GeoPoint
+import org.osmdroid.util.MapTileIndex
+import org.osmdroid.views.CustomZoomButtonsController
+import org.osmdroid.views.MapView
+import org.osmdroid.views.overlay.MapEventsOverlay
+import org.osmdroid.views.overlay.Marker
+import org.osmdroid.views.overlay.Polyline
+import java.io.File
+import kotlin.math.ceil
+import kotlin.math.max
+
+// Sputnik (tepadan ko'rinish): Esri World Imagery. Ishlab chiqarishda Esri shartlarini tekshiring.
+val SAT = object : OnlineTileSourceBase("EsriSat", 0, 19, 256, ".jpg",
+    arrayOf("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/")) {
+    override fun getTileURLString(p: Long) =
+        baseUrl + MapTileIndex.getZoom(p) + "/" + MapTileIndex.getY(p) + "/" + MapTileIndex.getX(p)
+}
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(b: Bundle?) {
+        super.onCreate(b)
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
+        Api.init(this)
+        Configuration.getInstance().apply {
+            userAgentValue = packageName
+            osmdroidBasePath = File(cacheDir, "osm"); osmdroidTileCache = File(cacheDir, "osm/tiles")
+        }
+        setContent {
+            MaterialTheme(colorScheme = darkColorScheme(primary = Accent, onPrimary = Color(0xFF04201C))) { App() }
+        }
+    }
+}
+
+suspend fun <T> io(f: () -> T) = withContext(Dispatchers.IO) { f() }
+suspend fun loadRoutes() = io { (Api.call("GET", "/routes") as JSONArray).list() }
+
+// ---------------- Liquid Glass komponentlari ----------------
+val Accent = Color(0xFF5EEAD4)
+val Soft = Color(0xB3FFFFFF)
+
+@Composable fun Glass(modifier: Modifier = Modifier, radius: Dp = 26.dp, content: @Composable BoxScope.() -> Unit) {
+    val shape = RoundedCornerShape(radius)
+    Box(
+        modifier
+            .shadow(14.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
+            .background(Color(0x8010202B), shape)
+            .background(Brush.linearGradient(listOf(Color(0x45FFFFFF), Color(0x05FFFFFF), Color(0x25FFFFFF))), shape)
+            .border(1.dp, Brush.linearGradient(listOf(Color(0xCCFFFFFF), Color(0x14FFFFFF), Color(0x80FFFFFF))), shape),
+        content = content)
+}
+
+@Composable fun Backdrop(content: @Composable BoxScope.() -> Unit) {
+    Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF0B1F3A), Color(0xFF0E5E5A), Color(0xFF1B2A6B))))) {
+        Box(Modifier.size(340.dp).offset(120.dp, (-60).dp).background(Brush.radialGradient(listOf(Color(0x665EEAD4), Color.Transparent)), CircleShape))
+        Box(Modifier.size(320.dp).align(Alignment.BottomStart).offset((-90).dp, 80.dp).background(Brush.radialGradient(listOf(Color(0x66818CF8), Color.Transparent)), CircleShape))
+        content()
+    }
+}
+
+@Composable fun GBtn(icon: ImageVector, desc: String, on: Boolean = false, onClick: () -> Unit) {
+    Glass(Modifier.size(52.dp).clickable(onClick = onClick), 26.dp) {
+        Icon(icon, desc, tint = if (on) Accent else Color.White, modifier = Modifier.align(Alignment.Center).size(24.dp))
+    }
+}
+
+@Composable fun GChip(text: String, icon: ImageVector? = null, on: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
+    Glass(Modifier.clickable(enabled = enabled, onClick = onClick), 22.dp) {
+        Row(Modifier.background(if (on) Color(0x405EEAD4) else Color.Transparent).padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            if (icon != null) { Icon(icon, null, tint = if (on) Accent else Color.White, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)) }
+            Text(text, color = if (on) Accent else Color.White, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium)
+        }
+    }
+}
+
+@Composable fun GField(v: String, onV: (String) -> Unit, label: String, icon: ImageVector, pass: Boolean = false, lines: Int = 1) {
+    OutlinedTextField(v, onV, modifier = Modifier.fillMaxWidth(), singleLine = lines == 1, minLines = lines,
+        label = { Text(label) }, leadingIcon = { Icon(icon, null) },
+        visualTransformation = if (pass) PasswordVisualTransformation() else VisualTransformation.None,
+        shape = RoundedCornerShape(18.dp),
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedTextColor = Color.White, unfocusedTextColor = Color.White,
+            focusedBorderColor = Accent, unfocusedBorderColor = Color(0x66FFFFFF),
+            focusedLabelColor = Accent, unfocusedLabelColor = Soft,
+            focusedLeadingIconColor = Accent, unfocusedLeadingIconColor = Soft, cursorColor = Accent))
+}
+
+@Composable fun GAction(text: String, icon: ImageVector? = null, danger: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
+    Button(onClick, Modifier.fillMaxWidth().height(54.dp), enabled = enabled, shape = RoundedCornerShape(27.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = if (danger) Color(0xFFF87171) else Accent, contentColor = Color(0xFF04201C))) {
+        if (icon != null) { Icon(icon, null); Spacer(Modifier.width(8.dp)) }
+        Text(text, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+    }
+}
+
+// ---------------- Xarita yordamchilari ----------------
+fun pill(ctx: Context, text: String, color: Int): Drawable {
+    val p = Paint(Paint.ANTI_ALIAS_FLAG); p.textSize = 36f; p.isFakeBoldText = true
+    val w = (p.measureText(text) + 52).toInt(); val h = 68
+    val bmp = Bitmap.createBitmap(w, h + 20, Bitmap.Config.ARGB_8888); val c = Canvas(bmp)
+    p.color = android.graphics.Color.WHITE; c.drawRoundRect(-3f, -3f, w + 3f, h + 3f, 38f, 38f, p)
+    p.color = color; c.drawRoundRect(4f, 4f, w - 4f, h - 4f, 32f, 32f, p)
+    val tri = Path(); tri.moveTo(w / 2f - 14, h - 6f); tri.lineTo(w / 2f + 14, h - 6f); tri.lineTo(w / 2f, h + 18f); tri.close(); c.drawPath(tri, p)
+    p.color = android.graphics.Color.WHITE; c.drawText(text, 26f, 48f, p)
+    return BitmapDrawable(ctx.resources, bmp)
+}
+
+fun newMap(ctx: Context) = MapView(ctx).apply {
+    setMultiTouchControls(true); minZoomLevel = 3.0; maxZoomLevel = 19.0   // butun dunyo, tepadan ko'rinish
+    zoomController.setVisibility(CustomZoomButtonsController.Visibility.NEVER)
+    isTilesScaledToDpi = true
+    setTileSource(SAT); controller.setZoom(13.0); controller.setCenter(GeoPoint(41.3111, 69.2406))
+}
+
+fun addRoute(map: MapView, ctx: Context, route: JSONObject?) {
+    val st = route?.getJSONArray("stops")?.list() ?: return
+    map.overlays.add(Polyline().apply {
+        setPoints(st.map { GeoPoint(it.getDouble("lat"), it.getDouble("lon")) })
+        outlinePaint.color = android.graphics.Color.parseColor("#5EEAD4"); outlinePaint.strokeWidth = 12f
+    })
+    st.forEachIndexed { i, s ->
+        map.overlays.add(Marker(map).apply {
+            position = GeoPoint(s.getDouble("lat"), s.getDouble("lon")); title = s.getString("name")
+            icon = pill(ctx, "${i + 1}", 0xFF0F766E.toInt())
+        })
+    }
+}
+
+fun postWait(route: Int, p: GeoPoint) {
+    Thread { runCatching { Api.call("POST", "/passenger/wait", JSONObject()
+        .put("route_id", route).put("lat", p.latitude).put("lon", p.longitude)) } }.start()
+}
+
+// ---------------- Ilova ----------------
+@Composable fun App() {
+    val ctx = LocalContext.current
+    var role by remember { mutableStateOf<String?>(if (Api.token.isNotEmpty() && Api.role.isNotEmpty()) Api.role else null) }
+    val out = { ctx.stopService(Intent(ctx, LocationService::class.java)); Api.logout(); role = null }
+    when (role) {
+        null -> Login { role = it }
+        "admin" -> Admin(out)
+        "driver" -> Driver(out)
+        else -> Passenger(out)
+    }
+}
+
+@Composable fun Login(onOk: (String) -> Unit) {
+    val sc = rememberCoroutineScope()
+    var u by remember { mutableStateOf("") }; var p by remember { mutableStateOf("") }
+    var reg by remember { mutableStateOf(false) }; var msg by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    Backdrop {
+        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(24.dp),
+            verticalArrangement = Arrangement.Center) {
+            Glass(Modifier.size(64.dp), 20.dp) { Icon(Icons.Rounded.DirectionsBus, null, tint = Accent, modifier = Modifier.align(Alignment.Center).size(34.dp)) }
+            Spacer(Modifier.height(16.dp))
+            Text("Avtobusingiz qayerda?", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+            Text("Avtobusni jonli xaritada kuzating", color = Soft)
+            Spacer(Modifier.height(24.dp))
+            Glass(Modifier.fillMaxWidth(), 30.dp) {
+                Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        GChip("Kirish", on = !reg) { reg = false; msg = "" }
+                        GChip("Ro'yxatdan o'tish", on = reg) { reg = true; msg = "" }
+                    }
+                    GField(u, { u = it }, "Login", Icons.Rounded.Person)
+                    GField(p, { p = it }, "Parol", Icons.Rounded.Lock, pass = true)
+                    if (msg.isNotEmpty()) Text(msg, color = Color(0xFFFCA5A5))
+                    GAction(if (reg) "Yo'lovchi akkaunti yaratish" else "Kirish", enabled = !busy) {
+                        sc.launch {
+                            busy = true
+                            runCatching {
+                                io {
+                                    Api.signIn(u.trim(), p, reg)
+                                }
+                            }.onSuccess(onOk).onFailure { msg = it.message ?: "Xato" }
+                            busy = false
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable fun RouteChips(routes: List<JSONObject>, sel: Int, enabled: Boolean = true, onSel: (Int) -> Unit) {
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        routes.forEach { r -> GChip(r.getString("name"), Icons.Rounded.DirectionsBus, sel == r.getInt("id"), enabled) { onSel(r.getInt("id")) } }
+    }
+}
+
+@Composable fun Passenger(onLogout: () -> Unit) {
+    val ctx = LocalContext.current
+    val sc = rememberCoroutineScope()
+    var routes by remember { mutableStateOf(listOf<JSONObject>()) }
+    var sel by remember { mutableStateOf(0) }
+    var sat by remember { mutableStateOf(true) }
+    var myPt by remember { mutableStateOf<GeoPoint?>(null) }
+    var q by remember { mutableStateOf("") }
+    var info by remember { mutableStateOf("") }
+    var eta by remember { mutableStateOf<String?>(null) }
+    var etaSub by remember { mutableStateOf("") }
+    var nBus by remember { mutableStateOf(0) }
+    val map = remember { newMap(ctx) }
+
+    fun search() { sc.launch {
+        runCatching { io { Api.geocode(q) } }.onSuccess { r ->
+            if (r != null) { map.controller.setZoom(15.0); map.controller.animateTo(GeoPoint(r.first, r.second)); info = "" }
+            else { info = "Joy topilmadi" }
+        }.onFailure { info = it.message ?: "Xato" }
+    } }
+    fun locate() {
+        val lm = ctx.getSystemService(LocationManager::class.java)
+        val l = try { lm.getLastKnownLocation(LocationManager.GPS_PROVIDER) ?: lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER) }
+                catch (e: SecurityException) { null }
+        if (l == null) { info = "GPS topilmadi, xaritaga bosib belgilang"; return }
+        val p = GeoPoint(l.latitude, l.longitude); myPt = p; info = ""
+        map.controller.setZoom(16.0); map.controller.animateTo(p); postWait(sel, p)
+    }
+    val gps = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        if (ok) { locate() } else { info = "GPS ruxsati berilmadi" }
+    }
+    LaunchedEffect(sat) { map.setTileSource(if (sat) SAT else TileSourceFactory.MAPNIK); map.invalidate() }
+    LaunchedEffect(Unit) {
+        runCatching { routes = loadRoutes(); if (routes.isNotEmpty()) sel = routes[0].getInt("id") }.onFailure { info = it.message ?: "Xato" }
+    }
+    LaunchedEffect(sel) {
+        while (true) {
+            runCatching {
+                val buses = io { (Api.call("GET", "/buses?route_id=$sel") as JSONArray).list() }
+                map.overlays.clear()
+                map.overlays.add(MapEventsOverlay(object : MapEventsReceiver {
+                    override fun singleTapConfirmedHelper(p: GeoPoint): Boolean { myPt = p; postWait(sel, p); return true }
+                    override fun longPressHelper(p: GeoPoint) = false
+                }))
+                addRoute(map, ctx, routes.firstOrNull { it.getInt("id") == sel })
+                val mp = myPt
+                var bestMin = -1; var bestM = Double.MAX_VALUE; var bestBus = ""
+                buses.forEach { b ->
+                    val bp = GeoPoint(b.getDouble("lat"), b.getDouble("lon"))
+                    map.overlays.add(Marker(map).apply {
+                        position = bp; title = "Avtobus ${b.getString("bus_number")} · ${b.getInt("speed")} km/soat"
+                        icon = pill(ctx, b.getString("bus_number"), 0xFFD97706.toInt())
+                    })
+                    if (mp != null) {
+                        val m = bp.distanceToAsDouble(mp) * 1.3   // ko'cha bo'yicha taxminiy masofa
+                        val min = ceil(m / (max(b.getInt("speed"), 15) / 3.6) / 60).toInt().coerceAtLeast(1)
+                        if (m < bestM) { bestM = m; bestMin = min; bestBus = b.getString("bus_number") }
+                    }
+                }
+                if (mp != null) map.overlays.add(Marker(map).apply { position = mp; title = "Siz shu yerdasiz"; icon = pill(ctx, "Siz", 0xFFEF4444.toInt()) })
+                map.invalidate()
+                nBus = buses.size
+                eta = if (mp == null) null else if (bestMin < 0) "Avtobus kutilmoqda" else "~$bestMin daqiqada yetib keladi"
+                etaSub = if (bestMin < 0) "" else "Avtobus $bestBus · ${"%.1f".format(bestM / 1000)} km uzoqlikda"
+            }.onFailure { info = it.message ?: "Xato" }
+            delay(5000)
+        }
+    }
+
+    Box(Modifier.fillMaxSize()) {
+        AndroidView({ map }, Modifier.fillMaxSize())
+        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Glass(Modifier.weight(1f).height(52.dp), 26.dp) {
+                    TextField(q, { q = it }, Modifier.fillMaxSize(), singleLine = true,
+                        placeholder = { Text("Dunyodagi istalgan joyni qidiring") },
+                        leadingIcon = { Icon(Icons.Rounded.Search, null) },
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(onSearch = { search() }),
+                        colors = TextFieldDefaults.colors(
+                            focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
+                            focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
+                            focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = Accent,
+                            focusedPlaceholderColor = Soft, unfocusedPlaceholderColor = Soft,
+                            focusedLeadingIconColor = Accent, unfocusedLeadingIconColor = Soft))
+                }
+                GBtn(Icons.AutoMirrored.Rounded.Logout, "Chiqish") { onLogout() }
+            }
+            Spacer(Modifier.height(10.dp))
+            RouteChips(routes, sel) { sel = it }
+            Spacer(Modifier.weight(1f))
+            Column(Modifier.align(Alignment.End), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                GBtn(Icons.Rounded.Layers, if (sat) "Oddiy xarita" else "Sputnik", on = sat) { sat = !sat }
+                GBtn(Icons.Rounded.MyLocation, "Mening joylashuvim") { gps.launch(Manifest.permission.ACCESS_FINE_LOCATION) }
+            }
+            Spacer(Modifier.height(12.dp))
+            Glass(Modifier.fillMaxWidth(), 30.dp) {
+                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (myPt == null) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Rounded.Place, null, tint = Accent, modifier = Modifier.size(28.dp)); Spacer(Modifier.width(12.dp))
+                            Column {
+                                Text("Qayerda turibsiz?", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                                Text("Xaritaga bosing yoki GPS tugmasini bosing", color = Soft, fontSize = 13.sp)
+                            }
+                        }
+                    } else {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(eta ?: "", color = Accent, fontWeight = FontWeight.Bold, fontSize = 24.sp)
+                                if (etaSub.isNotEmpty()) Text(etaSub, color = Color.White)
+                            }
+                            IconButton({ myPt = null; Thread { runCatching { Api.call("DELETE", "/passenger/wait") } }.start() }) {
+                                Icon(Icons.Rounded.Close, "Belgini olib tashlash", tint = Color.White)
+                            }
+                        }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.DirectionsBus, null, tint = Soft, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
+                        Text("Yo'lda: $nBus ta avtobus", color = Soft, fontSize = 13.sp)
+                    }
+                    if (info.isNotEmpty()) Text(info, color = Color(0xFFFCA5A5), fontSize = 13.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable fun Driver(onLogout: () -> Unit) {
+    val ctx = LocalContext.current
+    var routes by remember { mutableStateOf(listOf<JSONObject>()) }
+    var sel by remember { mutableStateOf(0) }
+    var on by remember { mutableStateOf(false) }
+    var cnt by remember { mutableStateOf(0) }
+    val map = remember { newMap(ctx) }
+    val svc = Intent(ctx, LocationService::class.java)
+    val perm = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        if (it[Manifest.permission.ACCESS_FINE_LOCATION] == true) { ctx.startForegroundService(svc.putExtra("route_id", sel)); on = true }
+    }
+    LaunchedEffect(Unit) { runCatching { routes = loadRoutes() } }
+    LaunchedEffect(sel) {
+        while (true) {
+            runCatching {
+                val w = io { (Api.call("GET", "/waiting?route_id=$sel") as JSONArray).list() }
+                map.overlays.clear()
+                addRoute(map, ctx, routes.firstOrNull { it.getInt("id") == sel })
+                w.forEach { p -> map.overlays.add(Marker(map).apply {
+                    position = GeoPoint(p.getDouble("lat"), p.getDouble("lon")); title = "Yo'lovchi kutmoqda"
+                    icon = pill(ctx, "Yo'lovchi", 0xFFF59E0B.toInt()) }) }
+                cnt = w.size; map.invalidate()
+            }
+            delay(5000)
+        }
+    }
+    Box(Modifier.fillMaxSize()) {
+        AndroidView({ map }, Modifier.fillMaxSize())
+        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(Modifier.weight(1f)) { RouteChips(routes, sel, enabled = !on) { sel = it } }
+                GBtn(Icons.AutoMirrored.Rounded.Logout, "Chiqish") { onLogout() }
+            }
+            Spacer(Modifier.weight(1f))
+            Glass(Modifier.fillMaxWidth(), 30.dp) {
+                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.Groups, null, tint = Color(0xFFF59E0B), modifier = Modifier.size(26.dp)); Spacer(Modifier.width(10.dp))
+                        Column {
+                            Text("Kutayotgan yo'lovchilar: $cnt", color = Color.White, fontWeight = FontWeight.Bold)
+                            Text(if (on) "Smena davom etmoqda, GPS yuborilmoqda" else "Marshrutni tanlab smenani boshlang", color = Soft, fontSize = 13.sp)
+                        }
+                    }
+                    GAction(if (on) "Smenani tugatish" else "Smenani boshlash", if (on) Icons.Rounded.Stop else Icons.Rounded.PlayArrow, danger = on, enabled = sel != 0) {
+                        if (on) { ctx.stopService(svc); on = false }
+                        else perm.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.POST_NOTIFICATIONS))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable fun Stat(icon: ImageVector, n: Int, label: String, modifier: Modifier) {
+    Glass(modifier, 22.dp) {
+        Column(Modifier.padding(14.dp)) {
+            Icon(icon, null, tint = Accent, modifier = Modifier.size(22.dp))
+            Text("$n", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+            Text(label, color = Soft, fontSize = 12.sp)
+        }
+    }
+}
+
+@Composable fun Admin(onLogout: () -> Unit) {
+    val sc = rememberCoroutineScope()
+    var users by remember { mutableStateOf(listOf<JSONObject>()) }
+    var routes by remember { mutableStateOf(listOf<JSONObject>()) }
+    var tab by remember { mutableStateOf(0) }
+    var msg by remember { mutableStateOf("") }
+    var u by remember { mutableStateOf("") }; var p by remember { mutableStateOf("") }; var bn by remember { mutableStateOf("") }
+    var rn by remember { mutableStateOf("") }; var st by remember { mutableStateOf("") }
+    fun refresh() = sc.launch {
+        runCatching { users = io { (Api.call("GET", "/admin/users") as JSONArray).list() }; routes = loadRoutes() }
+            .onFailure { msg = it.message ?: "Xato" }
+    }
+    fun act(f: () -> Any) = sc.launch { msg = ""; runCatching { io(f) }.onFailure { msg = it.message ?: "Xato" }; refresh() }
+    LaunchedEffect(Unit) { refresh() }
+    Backdrop {
+        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Boshqaruv paneli", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                    Text("Administrator", color = Soft)
+                }
+                GBtn(Icons.AutoMirrored.Rounded.Logout, "Chiqish") { onLogout() }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Stat(Icons.Rounded.DirectionsBus, users.count { it.getString("role") == "driver" }, "Haydovchilar", Modifier.weight(1f))
+                Stat(Icons.Rounded.Groups, users.count { it.getString("role") == "passenger" }, "Yo'lovchilar", Modifier.weight(1f))
+                Stat(Icons.Rounded.Place, routes.size, "Marshrutlar", Modifier.weight(1f))
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                GChip("Haydovchilar", Icons.Rounded.Person, tab == 0) { tab = 0; msg = "" }
+                GChip("Marshrutlar", Icons.Rounded.Place, tab == 1) { tab = 1; msg = "" }
+            }
+            if (tab == 0) {
+                Glass(Modifier.fillMaxWidth(), 28.dp) {
+                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("Yangi haydovchi", color = Color.White, fontWeight = FontWeight.Bold)
+                        GField(u, { u = it }, "Login", Icons.Rounded.Person)
+                        GField(p, { p = it }, "Parol", Icons.Rounded.Lock)
+                        GField(bn, { bn = it }, "Avtobus raqami", Icons.Rounded.DirectionsBus)
+                        if (msg.isNotEmpty()) Text(msg, color = Color(0xFFFCA5A5))
+                        GAction("Haydovchi qo'shish", Icons.Rounded.Add) {
+                            act { Api.call("POST", "/admin/drivers", JSONObject().put("username", u).put("password", p).put("bus_number", bn)) }
+                        }
+                    }
+                }
+                Glass(Modifier.fillMaxWidth(), 28.dp) {
+                    Column(Modifier.padding(18.dp)) {
+                        Text("Foydalanuvchilar", color = Color.White, fontWeight = FontWeight.Bold)
+                        users.forEach { r ->
+                            Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(if (r.getString("role") == "driver") Icons.Rounded.DirectionsBus else Icons.Rounded.Person, null, tint = Accent)
+                                Spacer(Modifier.width(10.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(r.getString("username"), color = Color.White)
+                                    Text(r.getString("role") + if (r.getString("bus_number").isNotEmpty()) " · avtobus " + r.getString("bus_number") else "", color = Soft, fontSize = 12.sp)
+                                }
+                                if (r.getString("role") != "admin") IconButton({ act { Api.call("DELETE", "/admin/users/${r.getString("id")}") } }) {
+                                    Icon(Icons.Rounded.Delete, "O'chirish", tint = Color(0xFFF87171))
+                                }
+                            }
+                        }
+                    }
+                }
+            } else {
+                Glass(Modifier.fillMaxWidth(), 28.dp) {
+                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("Yangi marshrut", color = Color.White, fontWeight = FontWeight.Bold)
+                        GField(rn, { rn = it }, "Marshrut nomi (masalan 12)", Icons.Rounded.DirectionsBus)
+                        GField(st, { st = it }, "Bekatlar: har qatorda nom,lat,lon", Icons.Rounded.Place, lines = 4)
+                        if (msg.isNotEmpty()) Text(msg, color = Color(0xFFFCA5A5))
+                        GAction("Marshrut qo'shish", Icons.Rounded.Add) {
+                            act {
+                                val arr = JSONArray()
+                                st.lines().filter { it.isNotBlank() }.forEach { l ->
+                                    val x = l.split(",").map { it.trim() }
+                                    arr.put(JSONObject().put("name", x[0]).put("lat", x[1].toDouble()).put("lon", x[2].toDouble()))
+                                }
+                                Api.call("POST", "/admin/routes", JSONObject().put("name", rn).put("stops", arr))
+                            }
+                        }
+                    }
+                }
+                Glass(Modifier.fillMaxWidth(), 28.dp) {
+                    Column(Modifier.padding(18.dp)) {
+                        Text("Marshrutlar", color = Color.White, fontWeight = FontWeight.Bold)
+                        routes.forEach { r ->
+                            Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Rounded.DirectionsBus, null, tint = Accent); Spacer(Modifier.width(10.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text("${r.getString("name")}-marshrut", color = Color.White)
+                                    Text("${r.getJSONArray("stops").length()} bekat", color = Soft, fontSize = 12.sp)
+                                }
+                                IconButton({ act { Api.call("DELETE", "/admin/routes/${r.getInt("id")}") } }) {
+                                    Icon(Icons.Rounded.Delete, "O'chirish", tint = Color(0xFFF87171))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+        }
+    }
+}
