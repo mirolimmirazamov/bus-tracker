@@ -10,6 +10,7 @@ import android.graphics.Path
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.location.LocationManager
+import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -161,7 +162,14 @@ fun newMap(ctx: Context) = MapView(ctx).apply {
     setMultiTouchControls(true); minZoomLevel = 3.0; maxZoomLevel = 19.0   // butun dunyo, tepadan ko'rinish
     zoomController.setVisibility(CustomZoomButtonsController.Visibility.NEVER)
     isTilesScaledToDpi = false // ko'cha xaritasi tiniqroq ko'rinadi
-    setTileSource(TileSourceFactory.MAPNIK); controller.setZoom(13.0); controller.setCenter(GeoPoint(41.3111, 69.2406))
+    setTileSource(TileSourceFactory.MAPNIK); controller.setZoom(13.0)
+    val hasLocation = ctx.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+        ctx.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+    val last = if (hasLocation) runCatching {
+        val lm = ctx.getSystemService(LocationManager::class.java)
+        lm.getLastKnownLocation(LocationManager.GPS_PROVIDER) ?: lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
+    }.getOrNull() else null
+    controller.setCenter(last?.let { GeoPoint(it.latitude, it.longitude) } ?: GeoPoint(0.0, 0.0))
 }
 
 fun addRoute(map: MapView, ctx: Context, route: JSONObject?) {
@@ -289,7 +297,7 @@ fun postWait(route: Int, p: GeoPoint) {
         val lm = ctx.getSystemService(LocationManager::class.java)
         val l = try { lm.getLastKnownLocation(LocationManager.GPS_PROVIDER) ?: lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER) }
                 catch (e: SecurityException) { null }
-        if (l == null) { info = "GPS topilmadi, xaritaga bosib belgilang"; return }
+        if (l == null) { info = "GPS signali topilmadi. Ochiq joyda qayta urinib ko'ring"; return }
         val p = GeoPoint(l.latitude, l.longitude); myPt = p; info = ""
         map.controller.setZoom(16.0); map.controller.animateTo(p); postWait(sel, p)
     }
@@ -305,18 +313,14 @@ fun postWait(route: Int, p: GeoPoint) {
             runCatching {
                 val buses = io { (Api.call("GET", "/buses?route_id=$sel") as JSONArray).list() }
                 map.overlays.clear()
-                map.overlays.add(MapEventsOverlay(object : MapEventsReceiver {
-                    override fun singleTapConfirmedHelper(p: GeoPoint): Boolean { myPt = p; postWait(sel, p); return true }
-                    override fun longPressHelper(p: GeoPoint) = false
-                }))
                 addRoute(map, ctx, routes.firstOrNull { it.getInt("id") == sel })
                 val mp = myPt
                 var bestMin = -1; var bestM = Double.MAX_VALUE; var bestBus = ""
                 buses.forEach { b ->
                     val bp = GeoPoint(b.getDouble("lat"), b.getDouble("lon"))
                     map.overlays.add(Marker(map).apply {
-                        position = bp; title = "Avtobus ${b.getString("bus_number")} · ${b.getInt("speed")} km/soat"
-                        icon = pill(ctx, b.getString("bus_number"), 0xFFD97706.toInt())
+                        position = bp; title = "Avtobus ${b.getString("bus_number")} · ${routes.firstOrNull { it.getInt("id") == sel }?.optString("name", "Marshrut") ?: "Marshrut"} · ${b.getInt("speed")} km/soat"
+                        icon = pill(ctx, "🚌 ${b.getString("bus_number")}", 0xFFD97706.toInt())
                     })
                     if (mp != null) {
                         val m = bp.distanceToAsDouble(mp) * 1.3   // ko'cha bo'yicha taxminiy masofa
@@ -368,7 +372,7 @@ fun postWait(route: Int, p: GeoPoint) {
                             Icon(Icons.Rounded.Place, null, tint = Accent, modifier = Modifier.size(28.dp)); Spacer(Modifier.width(12.dp))
                             Column {
                                 Text("Qayerda turibsiz?", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                                Text("Xaritaga bosing yoki GPS tugmasini bosing", color = Soft, fontSize = 13.sp)
+                                Text("GPS tugmasini bosing — joylashuvingiz avtomatik aniqlanadi", color = Soft, fontSize = 13.sp)
                             }
                         }
                     } else {
