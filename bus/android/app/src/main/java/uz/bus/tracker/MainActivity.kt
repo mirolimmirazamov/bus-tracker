@@ -180,7 +180,7 @@ fun addRoute(map: MapView, ctx: Context, route: JSONObject?) {
     })
     st.forEachIndexed { i, s ->
         map.overlays.add(Marker(map).apply {
-            position = GeoPoint(s.getDouble("lat"), s.getDouble("lon")); title = s.getString("name")
+            position = GeoPoint(s.getDouble("lat"), s.getDouble("lon")); title = s.getString("name") + if (s.optString("time").isNotBlank()) " · " + s.optString("time") else ""
             icon = pill(ctx, "${i + 1}", 0xFF0F766E.toInt())
         })
     }
@@ -596,14 +596,14 @@ fun postWait(route: Int, p: GeoPoint) {
                     Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text("Yangi marshrut", color = Color.White, fontWeight = FontWeight.Bold)
                         GField(rn, { rn = it }, "Marshrut nomi (masalan 12)", Icons.Rounded.DirectionsBus)
-                        GField(st, { st = it }, "Bekatlar: har qatorda nom,lat,lon", Icons.Rounded.Place, lines = 4)
+                        GField(st, { st = it }, "Bekatlar: nom,lat,lon,vaqt (har qatorda)", Icons.Rounded.Place, lines = 4)
                         if (msg.isNotEmpty()) Text(msg, color = Color(0xFFFCA5A5))
                         GAction("Marshrut qo'shish", Icons.Rounded.Add) {
                             act {
                                 val arr = JSONArray()
                                 st.lines().filter { it.isNotBlank() }.forEach { l ->
                                     val x = l.split(",").map { it.trim() }
-                                    arr.put(JSONObject().put("name", x[0]).put("lat", x[1].toDouble()).put("lon", x[2].toDouble()))
+                                    arr.put(JSONObject().put("name", x[0]).put("lat", x[1].toDouble()).put("lon", x[2].toDouble()).put("time", x.getOrNull(3) ?: ""))
                                 }
                                 Api.call("POST", "/admin/routes", JSONObject().put("name", rn).put("stops", arr))
                             }
