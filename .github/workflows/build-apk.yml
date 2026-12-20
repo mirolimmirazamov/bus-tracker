@@ -1,5 +1,5 @@
 
-name: Build BusTracker APK # build latest driver-registration changes
+name: Build BusTracker APK # rebuild location, icon and driver-request fixes
 
 on:
   push:
