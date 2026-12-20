@@ -120,8 +120,8 @@ val Soft = Color(0xFF526581)
     Glass(Modifier.clickable(enabled = enabled, onClick = onClick), 22.dp) {
         Row(Modifier.background(if (on) Color(0x331769F5) else Color.Transparent).padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            if (icon != null) { Icon(icon, null, tint = if (on) Accent else Color.White, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)) }
-            Text(text, color = if (on) Accent else Color.White, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium)
+            if (icon != null) { Icon(icon, null, tint = if (on) Accent else Color(0xFF17315F), modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)) }
+            Text(text, color = if (on) Accent else Color(0xFF17315F), fontWeight = if (on) FontWeight.Bold else FontWeight.Medium)
         }
     }
 }
@@ -222,7 +222,7 @@ fun postWait(route: Int, p: GeoPoint) {
             Text("BusTracker", color = Color(0xFF10234B), fontSize = 32.sp, fontWeight = FontWeight.ExtraBold)
             Text("Avtobus harakati nazorati", color = Soft, fontSize = 15.sp)
             Spacer(Modifier.height(8.dp))
-            Text("Avtobusingiz qayerdaligini real vaqtda kuzating", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Text("Avtobusingiz qayerdaligini real vaqtda kuzating", color = Color(0xFF10234B), fontSize = 20.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(20.dp))
             Glass(Modifier.fillMaxWidth(), 30.dp) {
                 Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -231,7 +231,7 @@ fun postWait(route: Int, p: GeoPoint) {
                         GChip("Ro'yxatdan o'tish", Icons.Rounded.PersonAdd, on = reg) { reg = true; msg = "" }
                     }
                     if (reg) {
-                        Text("Kim sifatida ro'yxatdan o'tasiz?", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text("Kim sifatida ro'yxatdan o'tasiz?", color = Color(0xFF10234B), fontWeight = FontWeight.Bold)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             GChip("Yo'lovchi", Icons.Rounded.People, on = !driverReg) { driverReg = false; msg = "" }
                             GChip("Haydovchi", Icons.Rounded.DirectionsBus, on = driverReg) { driverReg = true; msg = "" }
@@ -421,7 +421,7 @@ fun postWait(route: Int, p: GeoPoint) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(eta ?: "", color = Accent, fontWeight = FontWeight.Bold, fontSize = 24.sp)
-                                if (etaSub.isNotEmpty()) Text(etaSub, color = Color.White)
+                                if (etaSub.isNotEmpty()) Text(etaSub, color = Soft)
                             }
                             IconButton({ myPt = null; Thread { runCatching { Api.call("DELETE", "/passenger/wait") } }.start() }) {
                                 Icon(Icons.Rounded.Close, "Belgini olib tashlash", tint = Color(0xFF17315F))
