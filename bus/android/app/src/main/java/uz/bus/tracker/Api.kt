@@ -115,6 +115,15 @@ object Api {
             }
             method == "DELETE" && p == "/passenger/wait" -> { http("DELETE", rest("waiting?passenger_id=eq.$uid"), extra = min); ok }
             method == "GET" && p == "/waiting" -> JSONArray(http("GET", rest("waiting?select=route_id,lat,lon&updated_at=gte.${since(900)}$rf")))
+            method == "POST" && p == "/driver/request" -> {
+                val b = body!!
+                val o = JSONObject().put("user_id", uid).put("bus_number", b.getString("bus_number"))
+                http("POST", rest("driver_requests"), JSONArray().put(o).toString(), extra = min)
+                ok
+            }
+            method == "GET" && p == "/admin/driver-requests" -> fn(JSONObject().put("action", "list_driver_requests"))
+            method == "POST" && p.startsWith("/admin/driver-requests/") && p.endsWith("/approve") ->
+                fn(JSONObject().put("action", "approve_driver_request").put("id", p.substringAfter("/admin/driver-requests/").substringBefore("/")))
             method == "GET" && p == "/admin/users" -> JSONArray(http("GET", rest("profiles?select=id,username,role,bus_number&order=created_at")))
             method == "POST" && p == "/admin/drivers" -> fn(JSONObject(body.toString()).put("action", "create_driver"))
             method == "DELETE" && p.startsWith("/admin/users/") -> fn(JSONObject().put("action", "delete_user").put("id", p.substringAfterLast("/")))
