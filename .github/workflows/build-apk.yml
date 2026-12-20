@@ -1,5 +1,5 @@
 
-name: Build BusTracker APK # build SMS phone OTP registration
+name: Build BusTracker APK # build light blue design contrast improvements
 
 on:
   push:
