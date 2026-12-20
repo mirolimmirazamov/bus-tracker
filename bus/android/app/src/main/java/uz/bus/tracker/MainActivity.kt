@@ -209,6 +209,9 @@ fun postWait(route: Int, p: GeoPoint) {
     var u by remember { mutableStateOf("") }; var p by remember { mutableStateOf("") }
     var reg by remember { mutableStateOf(false) }; var driverReg by remember { mutableStateOf(false) }
     var busNumber by remember { mutableStateOf("") }
+    var phone by remember { mutableStateOf("") }
+    var otp by remember { mutableStateOf("") }
+    var verifyStep by remember { mutableStateOf(false) }
     var msg by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     Backdrop {
@@ -225,41 +228,77 @@ fun postWait(route: Int, p: GeoPoint) {
                         GChip("Kirish", on = !reg) { reg = false; driverReg = false; msg = "" }
                         GChip("Ro'yxatdan o'tish", on = reg) { reg = true; driverReg = false; msg = "" }
                     }
-                    GField(u, { u = it }, "Login", Icons.Rounded.Person)
-                    GField(p, { p = it }, "Parol", Icons.Rounded.Lock, pass = true)
-                    if (reg && driverReg) GField(busNumber, { busNumber = it }, "Avtobus raqami", Icons.Rounded.DirectionsBus)
-                    if (reg) {
-                        Text(
-                            if (driverReg) "Yo'lovchi sifatida ro'yxatdan o'tish" else "Haydovchi sifatida ro'yxatdan o'tish",
-                            color = Accent, fontWeight = FontWeight.Bold,
-                            modifier = Modifier.clickable { driverReg = !driverReg; msg = "" }.padding(vertical = 6.dp)
-                        )
-                    }
-                    if (msg.isNotEmpty()) Text(msg, color = if (msg.contains("yuborildi", true)) Accent else Color(0xFFFCA5A5))
-                    GAction(
-                        if (!reg) "Kirish" else if (driverReg) "Haydovchilik arizasini yuborish" else "Yo'lovchi akkaunti yaratish",
-                        enabled = !busy
-                    ) {
-                        sc.launch {
-                            busy = true
-                            runCatching {
-                                io {
-                                    val role = Api.signIn(u.trim(), p, reg)
-                                    if (reg && driverReg) {
-                                        if (busNumber.isBlank()) throw Exception("Avtobus raqamini kiriting")
-                                        Api.call("POST", "/driver/request", JSONObject().put("bus_number", busNumber.trim()))
-                                        Api.logout()
-                                        "pending"
-                                    } else role
-                                }
-                            }.onSuccess { result ->
-                                if (result == "pending") {
-                                    msg = "Arizangiz yuborildi. Admin tasdiqlashini kuting."
-                                    reg = false; driverReg = false; busNumber = ""; p = ""
-                                } else onOk(result)
-                            }.onFailure { msg = it.message ?: "Xato" }
-                            busy = false
+                    if (!verifyStep) {
+                        GField(u, { u = it }, "Login", Icons.Rounded.Person)
+                        GField(p, { p = it }, "Parol", Icons.Rounded.Lock, pass = true)
+                        if (reg) GField(phone, { phone = it }, "Telefon raqam (+998)", Icons.Rounded.Phone)
+                        if (reg && driverReg) GField(busNumber, { busNumber = it }, "Avtobus raqami", Icons.Rounded.DirectionsBus)
+                        if (reg) {
+                            Text(
+                                if (driverReg) "Yo'lovchi sifatida ro'yxatdan o'tish" else "Haydovchi sifatida ro'yxatdan o'tish",
+                                color = Accent, fontWeight = FontWeight.Bold,
+                                modifier = Modifier.clickable { driverReg = !driverReg; msg = "" }.padding(vertical = 6.dp)
+                            )
                         }
+                        if (msg.isNotEmpty()) Text(msg, color = if (msg.contains("SMS yuborildi", true)) Accent else Color(0xFFFCA5A5))
+                        GAction(
+                            if (!reg) "Kirish" else if (driverReg) "Haydovchi arizasini boshlash" else "Ro'yxatdan o'tish",
+                            enabled = !busy
+                        ) {
+                            sc.launch {
+                                busy = true
+                                runCatching {
+                                    io {
+                                        if (!reg) {
+                                            Api.signIn(u.trim(), p, false)
+                                        } else {
+                                            if (phone.isBlank()) throw Exception("Telefon raqamni kiriting")
+                                            if (driverReg && busNumber.isBlank()) throw Exception("Avtobus raqamini kiriting")
+                                            Api.signIn(u.trim(), p, true)
+                                            Api.sendPhoneOtp(phone)
+                                            "otp_sent"
+                                        }
+                                    }
+                                }.onSuccess { result ->
+                                    if (result == "otp_sent") {
+                                        verifyStep = true
+                                        msg = "SMS yuborildi. 6 xonali tasdiqlash kodini kiriting."
+                                    } else onOk(result)
+                                }.onFailure { msg = it.message ?: "Xato" }
+                                busy = false
+                            }
+                        }
+                    } else {
+                        Text("Telefon raqamingizga SMS kod yuborildi", color = Color.White, fontWeight = FontWeight.SemiBold)
+                        Text(phone, color = Accent)
+                        GField(otp, { otp = it.filter(Char::isDigit).take(6) }, "SMS tasdiqlash kodi", Icons.Rounded.Sms)
+                        if (msg.isNotEmpty()) Text(msg, color = if (msg.contains("yuborildi", true)) Accent else Color(0xFFFCA5A5))
+                        GAction("Kodni tasdiqlash", enabled = !busy) {
+                            sc.launch {
+                                busy = true
+                                runCatching {
+                                    io {
+                                        val role = Api.verifyPhoneOtp(phone, otp)
+                                        if (driverReg) {
+                                            Api.call("POST", "/driver/request", JSONObject().put("bus_number", busNumber.trim()))
+                                            Api.logout()
+                                            "pending"
+                                        } else role
+                                    }
+                                }.onSuccess { result ->
+                                    if (result == "pending") {
+                                        verifyStep = false; reg = false; driverReg = false
+                                        busNumber = ""; phone = ""; p = ""; otp = ""
+                                        msg = "Telefon tasdiqlandi. Haydovchilik arizasi admin tasdig'iga yuborildi."
+                                    } else onOk(result)
+                                }.onFailure { msg = it.message ?: "Kod noto'g'ri yoki muddati o'tgan" }
+                                busy = false
+                            }
+                        }
+                        Text("SMS kelmadimi? 60 soniyadan keyin qayta yuboring.", color = Soft, fontSize = 12.sp)
+                        Text("Raqamni o'zgartirish", color = Accent, modifier = Modifier.clickable {
+                            verifyStep = false; otp = ""; msg = ""; Api.logout()
+                        }.padding(vertical = 6.dp))
                     }
                 }
             }
