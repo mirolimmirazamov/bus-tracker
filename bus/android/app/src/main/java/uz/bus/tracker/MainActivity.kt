@@ -79,7 +79,7 @@ class MainActivity : ComponentActivity() {
             osmdroidBasePath = File(cacheDir, "osm"); osmdroidTileCache = File(cacheDir, "osm/tiles")
         }
         setContent {
-            MaterialTheme(colorScheme = darkColorScheme(primary = Accent, onPrimary = Color(0xFF04201C))) { App() }
+            MaterialTheme(colorScheme = lightColorScheme(primary = Accent, onPrimary = Color.White, surface = Color(0xFFF7FAFF), onSurface = Color(0xFF10234B))) { App() }
         }
     }
 }
@@ -89,36 +89,36 @@ suspend fun loadRoutes() = io { (Api.call("GET", "/routes") as JSONArray).list()
 
 // ---------------- Liquid Glass komponentlari ----------------
 val Accent = Color(0xFF1769F5)
-val Soft = Color(0xDDEAFBFF)
+val Soft = Color(0xFF526581)
 
 @Composable fun Glass(modifier: Modifier = Modifier, radius: Dp = 26.dp, content: @Composable BoxScope.() -> Unit) {
     val shape = RoundedCornerShape(radius)
     Box(
         modifier
             .shadow(14.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
-            .background(Color(0xCC08245F), shape)
-            .background(Brush.linearGradient(listOf(Color(0x35FFFFFF), Color(0x08FFFFFF), Color(0x20FFFFFF))), shape)
-            .border(1.dp, Brush.linearGradient(listOf(Color(0x99FFFFFF), Color(0x20FFFFFF), Color(0x66FFFFFF))), shape),
+            .background(Color(0xF2FFFFFF), shape)
+            .background(Brush.linearGradient(listOf(Color(0xFFFFFFFF), Color(0xFFF2F7FF), Color(0xFFE8F1FF))), shape)
+            .border(1.dp, Brush.linearGradient(listOf(Color(0xFFB8CCED), Color(0xFFE4EDFA), Color(0xFFB8CCED))), shape),
         content = content)
 }
 
 @Composable fun Backdrop(content: @Composable BoxScope.() -> Unit) {
-    Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF071B58), Color(0xFF1459C8), Color(0xFF0B2C82))))) {
+    Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFFEAF3FF), Color(0xFFD8E9FF), Color(0xFFF7FAFF))))) {
         Box(Modifier.size(340.dp).offset(120.dp, (-60).dp).background(Brush.radialGradient(listOf(Color(0x665EEAD4), Color.Transparent)), CircleShape))
-        Box(Modifier.size(320.dp).align(Alignment.BottomStart).offset((-90).dp, 80.dp).background(Brush.radialGradient(listOf(Color(0x66818CF8), Color.Transparent)), CircleShape))
+        Box(Modifier.size(320.dp).align(Alignment.BottomStart).offset((-90).dp, 80.dp).background(Brush.radialGradient(listOf(Color(0x5565A4FF), Color.Transparent)), CircleShape))
         content()
     }
 }
 
 @Composable fun GBtn(icon: ImageVector, desc: String, on: Boolean = false, onClick: () -> Unit) {
     Glass(Modifier.size(52.dp).clickable(onClick = onClick), 26.dp) {
-        Icon(icon, desc, tint = if (on) Accent else Color.White, modifier = Modifier.align(Alignment.Center).size(24.dp))
+        Icon(icon, desc, tint = if (on) Accent else Color(0xFF17315F), modifier = Modifier.align(Alignment.Center).size(24.dp))
     }
 }
 
 @Composable fun GChip(text: String, icon: ImageVector? = null, on: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
     Glass(Modifier.clickable(enabled = enabled, onClick = onClick), 22.dp) {
-        Row(Modifier.background(if (on) Color(0x405EEAD4) else Color.Transparent).padding(horizontal = 14.dp, vertical = 10.dp),
+        Row(Modifier.background(if (on) Color(0x331769F5) else Color.Transparent).padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically) {
             if (icon != null) { Icon(icon, null, tint = if (on) Accent else Color.White, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)) }
             Text(text, color = if (on) Accent else Color.White, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium)
@@ -132,15 +132,15 @@ val Soft = Color(0xDDEAFBFF)
         visualTransformation = if (pass) PasswordVisualTransformation() else VisualTransformation.None,
         shape = RoundedCornerShape(18.dp),
         colors = OutlinedTextFieldDefaults.colors(
-            focusedTextColor = Color.White, unfocusedTextColor = Color.White,
-            focusedBorderColor = Accent, unfocusedBorderColor = Color(0x66FFFFFF),
-            focusedLabelColor = Accent, unfocusedLabelColor = Soft,
-            focusedLeadingIconColor = Accent, unfocusedLeadingIconColor = Soft, cursorColor = Accent))
+            focusedTextColor = Color(0xFF10234B), unfocusedTextColor = Color(0xFF10234B),
+            focusedBorderColor = Accent, unfocusedBorderColor = Color(0xFFB7C9E5),
+            focusedLabelColor = Accent, unfocusedLabelColor = Color(0xFF526581),
+            focusedLeadingIconColor = Accent, unfocusedLeadingIconColor = Color(0xFF526581), cursorColor = Accent))
 }
 
 @Composable fun GAction(text: String, icon: ImageVector? = null, danger: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
     Button(onClick, Modifier.fillMaxWidth().height(54.dp), enabled = enabled, shape = RoundedCornerShape(27.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = if (danger) Color(0xFFF87171) else Accent, contentColor = Color(0xFF04201C))) {
+        colors = ButtonDefaults.buttonColors(containerColor = if (danger) Color(0xFFF87171) else Accent, contentColor = Color.White)) {
         if (icon != null) { Icon(icon, null); Spacer(Modifier.width(8.dp)) }
         Text(text, fontWeight = FontWeight.Bold, fontSize = 16.sp)
     }
@@ -219,7 +219,7 @@ fun postWait(route: Int, p: GeoPoint) {
             verticalArrangement = Arrangement.Center) {
             Glass(Modifier.size(64.dp), 20.dp) { Icon(Icons.Rounded.DirectionsBus, null, tint = Accent, modifier = Modifier.align(Alignment.Center).size(34.dp)) }
             Spacer(Modifier.height(16.dp))
-            Text("BusTracker", color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.ExtraBold)
+            Text("BusTracker", color = Color(0xFF10234B), fontSize = 32.sp, fontWeight = FontWeight.ExtraBold)
             Text("Avtobus harakati nazorati", color = Soft, fontSize = 15.sp)
             Spacer(Modifier.height(8.dp))
             Text("Avtobusingiz qayerdaligini real vaqtda kuzating", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
@@ -319,7 +319,7 @@ fun postWait(route: Int, p: GeoPoint) {
     val sc = rememberCoroutineScope()
     var routes by remember { mutableStateOf(listOf<JSONObject>()) }
     var sel by remember { mutableStateOf(0) }
-    var sat by remember { mutableStateOf(true) }
+    var sat by remember { mutableStateOf(false) }
     var myPt by remember { mutableStateOf<GeoPoint?>(null) }
     var q by remember { mutableStateOf("") }
     var info by remember { mutableStateOf("") }
@@ -393,9 +393,9 @@ fun postWait(route: Int, p: GeoPoint) {
                         colors = TextFieldDefaults.colors(
                             focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
                             focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
-                            focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = Accent,
-                            focusedPlaceholderColor = Soft, unfocusedPlaceholderColor = Soft,
-                            focusedLeadingIconColor = Accent, unfocusedLeadingIconColor = Soft))
+                            focusedTextColor = Color(0xFF10234B), unfocusedTextColor = Color(0xFF10234B), cursorColor = Accent,
+                            focusedPlaceholderColor = Color(0xFF71829C), unfocusedPlaceholderColor = Color(0xFF71829C),
+                            focusedLeadingIconColor = Accent, unfocusedLeadingIconColor = Color(0xFF71829C)))
                 }
                 GBtn(Icons.AutoMirrored.Rounded.Logout, "Chiqish") { onLogout() }
             }
@@ -424,7 +424,7 @@ fun postWait(route: Int, p: GeoPoint) {
                                 if (etaSub.isNotEmpty()) Text(etaSub, color = Color.White)
                             }
                             IconButton({ myPt = null; Thread { runCatching { Api.call("DELETE", "/passenger/wait") } }.start() }) {
-                                Icon(Icons.Rounded.Close, "Belgini olib tashlash", tint = Color.White)
+                                Icon(Icons.Rounded.Close, "Belgini olib tashlash", tint = Color(0xFF17315F))
                             }
                         }
                     }
