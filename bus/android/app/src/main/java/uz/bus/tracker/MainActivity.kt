@@ -305,6 +305,7 @@ fun postWait(route: Int, p: GeoPoint) {
         if (ok) { locate() } else { info = "GPS ruxsati berilmadi" }
     }
     LaunchedEffect(sat) { map.setTileSource(if (sat) SAT else TileSourceFactory.MAPNIK); map.invalidate() }
+    LaunchedEffect(Unit) { gps.launch(Manifest.permission.ACCESS_FINE_LOCATION) }
     LaunchedEffect(Unit) {
         runCatching { routes = loadRoutes(); if (routes.isNotEmpty()) sel = routes[0].getInt("id") }.onFailure { info = it.message ?: "Xato" }
     }
@@ -563,7 +564,7 @@ fun postWait(route: Int, p: GeoPoint) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
                                     Text("Avtobus: ${req.optString("bus_number")}", color = Color.White)
-                                    Text("Foydalanuvchi ID: ${req.optString("user_id").take(8)}…", color = Soft, fontSize = 11.sp)
+                                    Text("Haydovchi: ${users.firstOrNull { it.optString("id") == req.optString("user_id") }?.optString("username") ?: req.optString("user_id").take(8)}", color = Soft, fontSize = 11.sp)
                                 }
                                 TextButton(onClick = { act {
                                     Api.call("POST", "/admin/driver-requests/${req.getString("id")}/approve")
