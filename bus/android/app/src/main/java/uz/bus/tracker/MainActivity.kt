@@ -1,4 +1,4 @@
-package uz.bus.tracker
+    package uz.bus.tracker
 
 import android.Manifest
 import android.content.Context
@@ -160,8 +160,8 @@ fun pill(ctx: Context, text: String, color: Int): Drawable {
 fun newMap(ctx: Context) = MapView(ctx).apply {
     setMultiTouchControls(true); minZoomLevel = 3.0; maxZoomLevel = 19.0   // butun dunyo, tepadan ko'rinish
     zoomController.setVisibility(CustomZoomButtonsController.Visibility.NEVER)
-    isTilesScaledToDpi = true
-    setTileSource(SAT); controller.setZoom(13.0); controller.setCenter(GeoPoint(41.3111, 69.2406))
+    isTilesScaledToDpi = false // ko'cha xaritasi tiniqroq ko'rinadi
+    setTileSource(TileSourceFactory.MAPNIK); controller.setZoom(13.0); controller.setCenter(GeoPoint(41.3111, 69.2406))
 }
 
 fun addRoute(map: MapView, ctx: Context, route: JSONObject?) {
@@ -371,27 +371,54 @@ fun postWait(route: Int, p: GeoPoint) {
 
 @Composable fun Driver(onLogout: () -> Unit) {
     val ctx = LocalContext.current
+    val sc = rememberCoroutineScope()
     var routes by remember { mutableStateOf(listOf<JSONObject>()) }
     var sel by remember { mutableStateOf(0) }
     var on by remember { mutableStateOf(false) }
+    var sat by remember { mutableStateOf(false) }
     var cnt by remember { mutableStateOf(0) }
+    var selfPoint by remember { mutableStateOf<GeoPoint?>(null) }
+    var info by remember { mutableStateOf("Marshrutni tanlang") }
     val map = remember { newMap(ctx) }
     val svc = Intent(ctx, LocationService::class.java)
-    val perm = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        if (it[Manifest.permission.ACCESS_FINE_LOCATION] == true) { ctx.startForegroundService(svc.putExtra("route_id", sel)); on = true }
+    val perm = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
+        val allowed = grants[Manifest.permission.ACCESS_FINE_LOCATION] == true || grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        if (allowed) {
+            runCatching { ctx.startForegroundService(svc.putExtra("route_id", sel)); on = true; info = "GPS yoqildi — joylashuv yuborilmoqda" }
+                .onFailure { info = it.message ?: "GPS xizmatini ishga tushirib bo'lmadi" }
+        } else info = "GPS ruxsati berilmadi. Telefon sozlamalaridan ruxsat bering."
     }
-    LaunchedEffect(Unit) { runCatching { routes = loadRoutes() } }
+    LaunchedEffect(sat) { map.setTileSource(if (sat) SAT else TileSourceFactory.MAPNIK); map.invalidate() }
+    LaunchedEffect(Unit) { runCatching { routes = loadRoutes(); if (routes.isNotEmpty()) { sel = routes[0].getInt("id"); info = "Marshrut tanlandi" } else info = "Hozircha marshrut yo'q. Admin avval marshrut va bekatlarni qo'shsin." }.onFailure { info = it.message ?: "Marshrutlarni yuklashda xato" } }
     LaunchedEffect(sel) {
+        if (sel == 0) return@LaunchedEffect
         while (true) {
             runCatching {
                 val w = io { (Api.call("GET", "/waiting?route_id=$sel") as JSONArray).list() }
+                val buses = io { (Api.call("GET", "/buses?route_id=$sel") as JSONArray).list() }
                 map.overlays.clear()
                 addRoute(map, ctx, routes.firstOrNull { it.getInt("id") == sel })
                 w.forEach { p -> map.overlays.add(Marker(map).apply {
                     position = GeoPoint(p.getDouble("lat"), p.getDouble("lon")); title = "Yo'lovchi kutmoqda"
-                    icon = pill(ctx, "Yo'lovchi", 0xFFF59E0B.toInt()) }) }
-                cnt = w.size; map.invalidate()
-            }
+                    icon = pill(ctx, "Yo'lovchi", 0xFFF59E0B.toInt())
+                }) }
+                val mine = buses.firstOrNull { it.optString("driver_id") == Api.uid }
+                if (mine != null) {
+                    val pt = GeoPoint(mine.getDouble("lat"), mine.getDouble("lon")); selfPoint = pt
+                    map.overlays.add(Marker(map).apply {
+                        position = pt; title = "Sizning avtobusingiz · ${mine.optString("bus_number")}"
+                        icon = pill(ctx, "MEN", 0xFF0D9488.toInt())
+                    })
+                } else if (on) info = "GPS yoqilgan, birinchi joylashuv kutilmoqda..."
+                buses.filter { it.optString("driver_id") != Api.uid }.forEach { b ->
+                    map.overlays.add(Marker(map).apply {
+                        position = GeoPoint(b.getDouble("lat"), b.getDouble("lon")); title = "Avtobus ${b.optString("bus_number")}"
+                        icon = pill(ctx, b.optString("bus_number", "BUS"), 0xFF2563EB.toInt())
+                    })
+                }
+                cnt = w.size
+                map.invalidate()
+            }.onFailure { info = it.message ?: "Xaritani yangilashda xato" }
             delay(5000)
         }
     }
@@ -399,21 +426,38 @@ fun postWait(route: Int, p: GeoPoint) {
         AndroidView({ map }, Modifier.fillMaxSize())
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Box(Modifier.weight(1f)) { RouteChips(routes, sel, enabled = !on) { sel = it } }
+                Glass(Modifier.weight(1f).height(52.dp), 22.dp) {
+                    Column(Modifier.align(Alignment.CenterStart).padding(horizontal = 14.dp)) {
+                        Text("Haydovchi xaritasi", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text(if (on) "GPS faol" else "GPS o'chiq", color = if (on) Accent else Soft, fontSize = 12.sp)
+                    }
+                }
+                GBtn(Icons.Rounded.Layers, "Xarita turini almashtirish", on = sat) { sat = !sat }
                 GBtn(Icons.AutoMirrored.Rounded.Logout, "Chiqish") { onLogout() }
             }
+            Spacer(Modifier.height(10.dp))
+            RouteChips(routes, sel, enabled = !on) { sel = it }
             Spacer(Modifier.weight(1f))
-            Glass(Modifier.fillMaxWidth(), 30.dp) {
-                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (selfPoint != null) {
+                GBtn(Icons.Rounded.MyLocation, "Mening avtobusim joylashuvi") { map.controller.animateTo(selfPoint) }
+                Spacer(Modifier.height(8.dp))
+            }
+            Glass(Modifier.fillMaxWidth(), 26.dp) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.Groups, null, tint = Color(0xFFF59E0B), modifier = Modifier.size(26.dp)); Spacer(Modifier.width(10.dp))
-                        Column {
+                        Icon(Icons.Rounded.Groups, null, tint = Color(0xFFFBBF24), modifier = Modifier.size(26.dp)); Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
                             Text("Kutayotgan yo'lovchilar: $cnt", color = Color.White, fontWeight = FontWeight.Bold)
-                            Text(if (on) "Smena davom etmoqda, GPS yuborilmoqda" else "Marshrutni tanlab smenani boshlang", color = Soft, fontSize = 13.sp)
+                            Text(if (on) "Joylashuvingiz xaritada ko'rsatilmoqda" else "Marshrutni tanlab GPS'ni yoqing", color = Soft, fontSize = 12.sp)
+                        }
+                        Surface(shape = CircleShape, color = if (on) Color(0xFF14532D) else Color(0xFF7F1D1D)) {
+                            Text(if (on) "YOQILGAN" else "O'CHIQ", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp))
                         }
                     }
-                    GAction(if (on) "Smenani tugatish" else "Smenani boshlash", if (on) Icons.Rounded.Stop else Icons.Rounded.PlayArrow, danger = on, enabled = sel != 0) {
-                        if (on) { ctx.stopService(svc); on = false }
+                    if (info.isNotEmpty()) Text(info, color = if (info.contains("xato", true) || info.contains("yo'q", true)) Color(0xFFFCA5A5) else Soft, fontSize = 12.sp)
+                    GAction(if (on) "GPS'ni o'chirish · Smenani tugatish" else "GPS'ni yoqish · Smenani boshlash",
+                        if (on) Icons.Rounded.Stop else Icons.Rounded.MyLocation, danger = on, enabled = sel != 0) {
+                        if (on) { ctx.stopService(svc); on = false; info = "Smena tugatildi. GPS o'chirildi." }
                         else perm.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.POST_NOTIFICATIONS))
                     }
                 }
