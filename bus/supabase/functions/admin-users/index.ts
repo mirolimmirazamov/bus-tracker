@@ -20,7 +20,7 @@ Deno.serve(async (req) => {
   const b = await req.json();
   if (b.action === "list_driver_requests") {
     const { data, error } = await sb.from("driver_requests")
-      .select("id,user_id,bus_number,status,created_at,profiles(username)")
+      .select("id,user_id,bus_number,status,created_at")
       .eq("status", "pending").order("created_at");
     return error ? json({ error: error.message }, 400) : json({ requests: data ?? [] });
   }
