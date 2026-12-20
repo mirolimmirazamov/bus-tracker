@@ -88,22 +88,22 @@ suspend fun <T> io(f: () -> T) = withContext(Dispatchers.IO) { f() }
 suspend fun loadRoutes() = io { (Api.call("GET", "/routes") as JSONArray).list() }
 
 // ---------------- Liquid Glass komponentlari ----------------
-val Accent = Color(0xFF5EEAD4)
-val Soft = Color(0xB3FFFFFF)
+val Accent = Color(0xFF1769F5)
+val Soft = Color(0xDDEAFBFF)
 
 @Composable fun Glass(modifier: Modifier = Modifier, radius: Dp = 26.dp, content: @Composable BoxScope.() -> Unit) {
     val shape = RoundedCornerShape(radius)
     Box(
         modifier
             .shadow(14.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
-            .background(Color(0x8010202B), shape)
-            .background(Brush.linearGradient(listOf(Color(0x45FFFFFF), Color(0x05FFFFFF), Color(0x25FFFFFF))), shape)
-            .border(1.dp, Brush.linearGradient(listOf(Color(0xCCFFFFFF), Color(0x14FFFFFF), Color(0x80FFFFFF))), shape),
+            .background(Color(0xCC08245F), shape)
+            .background(Brush.linearGradient(listOf(Color(0x35FFFFFF), Color(0x08FFFFFF), Color(0x20FFFFFF))), shape)
+            .border(1.dp, Brush.linearGradient(listOf(Color(0x99FFFFFF), Color(0x20FFFFFF), Color(0x66FFFFFF))), shape),
         content = content)
 }
 
 @Composable fun Backdrop(content: @Composable BoxScope.() -> Unit) {
-    Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF0B1F3A), Color(0xFF0E5E5A), Color(0xFF1B2A6B))))) {
+    Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF071B58), Color(0xFF1459C8), Color(0xFF0B2C82))))) {
         Box(Modifier.size(340.dp).offset(120.dp, (-60).dp).background(Brush.radialGradient(listOf(Color(0x665EEAD4), Color.Transparent)), CircleShape))
         Box(Modifier.size(320.dp).align(Alignment.BottomStart).offset((-90).dp, 80.dp).background(Brush.radialGradient(listOf(Color(0x66818CF8), Color.Transparent)), CircleShape))
         content()
@@ -219,27 +219,29 @@ fun postWait(route: Int, p: GeoPoint) {
             verticalArrangement = Arrangement.Center) {
             Glass(Modifier.size(64.dp), 20.dp) { Icon(Icons.Rounded.DirectionsBus, null, tint = Accent, modifier = Modifier.align(Alignment.Center).size(34.dp)) }
             Spacer(Modifier.height(16.dp))
-            Text("Avtobusingiz qayerda?", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
-            Text("Avtobusni jonli xaritada kuzating", color = Soft)
-            Spacer(Modifier.height(24.dp))
+            Text("BusTracker", color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.ExtraBold)
+            Text("Avtobus harakati nazorati", color = Soft, fontSize = 15.sp)
+            Spacer(Modifier.height(8.dp))
+            Text("Avtobusingiz qayerdaligini real vaqtda kuzating", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(20.dp))
             Glass(Modifier.fillMaxWidth(), 30.dp) {
                 Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        GChip("Kirish", on = !reg) { reg = false; driverReg = false; msg = "" }
-                        GChip("Ro'yxatdan o'tish", on = reg) { reg = true; driverReg = false; msg = "" }
+                        GChip("Kirish", Icons.Rounded.Login, on = !reg) { reg = false; msg = "" }
+                        GChip("Ro'yxatdan o'tish", Icons.Rounded.PersonAdd, on = reg) { reg = true; msg = "" }
+                    }
+                    if (reg) {
+                        Text("Kim sifatida ro'yxatdan o'tasiz?", color = Color.White, fontWeight = FontWeight.Bold)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            GChip("Yo'lovchi", Icons.Rounded.People, on = !driverReg) { driverReg = false; msg = "" }
+                            GChip("Haydovchi", Icons.Rounded.DirectionsBus, on = driverReg) { driverReg = true; msg = "" }
+                        }
                     }
                     if (!verifyStep) {
                         GField(u, { u = it }, "Login", Icons.Rounded.Person)
                         GField(p, { p = it }, "Parol", Icons.Rounded.Lock, pass = true)
                         if (reg) GField(phone, { phone = it }, "Telefon raqam (+998)", Icons.Rounded.Phone)
                         if (reg && driverReg) GField(busNumber, { busNumber = it }, "Avtobus raqami", Icons.Rounded.DirectionsBus)
-                        if (reg) {
-                            Text(
-                                if (driverReg) "Yo'lovchi sifatida ro'yxatdan o'tish" else "Haydovchi sifatida ro'yxatdan o'tish",
-                                color = Accent, fontWeight = FontWeight.Bold,
-                                modifier = Modifier.clickable { driverReg = !driverReg; msg = "" }.padding(vertical = 6.dp)
-                            )
-                        }
                         if (msg.isNotEmpty()) Text(msg, color = if (msg.contains("SMS yuborildi", true)) Accent else Color(0xFFFCA5A5))
                         GAction(
                             if (!reg) "Kirish" else if (driverReg) "Haydovchi arizasini boshlash" else "Ro'yxatdan o'tish",
