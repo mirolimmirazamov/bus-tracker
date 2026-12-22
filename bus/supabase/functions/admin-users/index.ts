@@ -18,6 +18,25 @@ Deno.serve(async (req) => {
   if (me?.role !== "admin") return json({ error: "Ruxsat yo'q" }, 403);
 
   const b = await req.json();
+  if (b.action === "list_driver_requests") {
+    const { data, error } = await sb.from("driver_requests")
+      .select("id,user_id,bus_number,status,created_at")
+      .eq("status", "pending").order("created_at");
+    return error ? json({ error: error.message }, 400) : json({ requests: data ?? [] });
+  }
+  if (b.action === "approve_driver_request") {
+    const id = String(b.id ?? "");
+    const { data: request, error: findError } = await sb.from("driver_requests")
+      .select("id,user_id,bus_number,status").eq("id", id).single();
+    if (findError || !request) return json({ error: "Ariza topilmadi" }, 404);
+    if (request.status !== "pending") return json({ error: "Ariza avval ko'rib chiqilgan" }, 409);
+    const { error: profileError } = await sb.from("profiles")
+      .update({ role: "driver", bus_number: request.bus_number }).eq("id", request.user_id);
+    if (profileError) return json({ error: profileError.message }, 400);
+    const { error: updateError } = await sb.from("driver_requests")
+      .update({ status: "approved" }).eq("id", id);
+    return updateError ? json({ error: updateError.message }, 400) : json({ ok: true });
+  }
   if (b.action === "create_driver") {
     const name = String(b.username ?? "").toLowerCase();
     if (!/^[a-z0-9._-]{3,30}$/.test(name) || String(b.password ?? "").length < 6) {

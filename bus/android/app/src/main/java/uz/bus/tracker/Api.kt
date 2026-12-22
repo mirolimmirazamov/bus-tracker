@@ -88,6 +88,44 @@ object Api {
         save(); return role
     }
 
+    // ---------- telefon raqamini SMS OTP bilan tasdiqlash ----------
+    fun sendPhoneOtp(rawPhone: String) {
+        val digits = rawPhone.filter { it.isDigit() }
+        val phone = when {
+            rawPhone.trim().startsWith("+") -> "+" + digits
+            digits.startsWith("998") -> "+$digits"
+            digits.length == 9 -> "+998$digits"
+            else -> throw Exception("Telefon raqamni +998 XX XXX XX XX formatida kiriting")
+        }
+        if (!Regex("^\\+[1-9][0-9]{7,14}$").matches(phone)) throw Exception("Telefon raqam noto'g'ri")
+        http("PUT", Config.SUPABASE_URL + "/auth/v1/user",
+            JSONObject().put("phone", phone).toString(), auth = true)
+    }
+
+    fun verifyPhoneOtp(rawPhone: String, code: String): String {
+        val digits = rawPhone.filter { it.isDigit() }
+        val phone = when {
+            rawPhone.trim().startsWith("+") -> "+" + digits
+            digits.startsWith("998") -> "+$digits"
+            digits.length == 9 -> "+998$digits"
+            else -> throw Exception("Telefon raqam noto'g'ri")
+        }
+        if (!Regex("^[0-9]{6}$").matches(code.trim())) throw Exception("SMS kod 6 ta raqamdan iborat bo'lishi kerak")
+        val verified = JSONObject(http("POST", Config.SUPABASE_URL + "/auth/v1/verify",
+            JSONObject().put("phone", phone).put("token", code.trim()).put("type", "phone_change").toString(), auth = false))
+        if (verified.has("access_token")) {
+            token = verified.getString("access_token")
+            if (verified.has("refresh_token")) refreshTok = verified.getString("refresh_token")
+            exp = System.currentTimeMillis() / 1000 + verified.optLong("expires_in", 3600)
+        }
+        val pr = JSONArray(http("GET", rest("profiles?select=role,bus_number&id=eq.$uid")))
+        if (pr.length() == 0) throw Exception("Profil topilmadi")
+        role = pr.getJSONObject(0).getString("role")
+        bus = pr.getJSONObject(0).optString("bus_number", "")
+        save()
+        return role
+    }
+
     // ---------- ilova so'rovlari ----------
     fun call(method: String, path: String, body: JSONObject? = null): Any {
         ensureFresh()
@@ -115,6 +153,15 @@ object Api {
             }
             method == "DELETE" && p == "/passenger/wait" -> { http("DELETE", rest("waiting?passenger_id=eq.$uid"), extra = min); ok }
             method == "GET" && p == "/waiting" -> JSONArray(http("GET", rest("waiting?select=route_id,lat,lon&updated_at=gte.${since(900)}$rf")))
+            method == "POST" && p == "/driver/request" -> {
+                val b = body!!
+                val o = JSONObject().put("user_id", uid).put("bus_number", b.getString("bus_number"))
+                http("POST", rest("driver_requests"), JSONArray().put(o).toString(), extra = min)
+                ok
+            }
+            method == "GET" && p == "/admin/driver-requests" -> fn(JSONObject().put("action", "list_driver_requests"))
+            method == "POST" && p.startsWith("/admin/driver-requests/") && p.endsWith("/approve") ->
+                fn(JSONObject().put("action", "approve_driver_request").put("id", p.substringAfter("/admin/driver-requests/").substringBefore("/")))
             method == "GET" && p == "/admin/users" -> JSONArray(http("GET", rest("profiles?select=id,username,role,bus_number&order=created_at")))
             method == "POST" && p == "/admin/drivers" -> fn(JSONObject(body.toString()).put("action", "create_driver"))
             method == "DELETE" && p.startsWith("/admin/users/") -> fn(JSONObject().put("action", "delete_user").put("id", p.substringAfterLast("/")))

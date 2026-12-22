@@ -10,6 +10,7 @@ import android.graphics.Path
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.location.LocationManager
+import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -70,15 +71,15 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
+            statusBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT))
         Api.init(this)
         Configuration.getInstance().apply {
             userAgentValue = packageName
             osmdroidBasePath = File(cacheDir, "osm"); osmdroidTileCache = File(cacheDir, "osm/tiles")
         }
         setContent {
-            MaterialTheme(colorScheme = darkColorScheme(primary = Accent, onPrimary = Color(0xFF04201C))) { App() }
+            MaterialTheme(colorScheme = lightColorScheme(primary = Accent, onPrimary = Color.White, surface = Color(0xFFF7FAFF), onSurface = Color(0xFF10234B))) { App() }
         }
     }
 }
@@ -87,40 +88,40 @@ suspend fun <T> io(f: () -> T) = withContext(Dispatchers.IO) { f() }
 suspend fun loadRoutes() = io { (Api.call("GET", "/routes") as JSONArray).list() }
 
 // ---------------- Liquid Glass komponentlari ----------------
-val Accent = Color(0xFF5EEAD4)
-val Soft = Color(0xB3FFFFFF)
+val Accent = Color(0xFF1769F5)
+val Soft = Color(0xFF526581)
 
 @Composable fun Glass(modifier: Modifier = Modifier, radius: Dp = 26.dp, content: @Composable BoxScope.() -> Unit) {
     val shape = RoundedCornerShape(radius)
     Box(
         modifier
             .shadow(14.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
-            .background(Color(0x8010202B), shape)
-            .background(Brush.linearGradient(listOf(Color(0x45FFFFFF), Color(0x05FFFFFF), Color(0x25FFFFFF))), shape)
-            .border(1.dp, Brush.linearGradient(listOf(Color(0xCCFFFFFF), Color(0x14FFFFFF), Color(0x80FFFFFF))), shape),
+            .background(Color(0xF2FFFFFF), shape)
+            .background(Brush.linearGradient(listOf(Color(0xFFFFFFFF), Color(0xFFF2F7FF), Color(0xFFE8F1FF))), shape)
+            .border(1.dp, Brush.linearGradient(listOf(Color(0xFFB8CCED), Color(0xFFE4EDFA), Color(0xFFB8CCED))), shape),
         content = content)
 }
 
 @Composable fun Backdrop(content: @Composable BoxScope.() -> Unit) {
-    Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF0B1F3A), Color(0xFF0E5E5A), Color(0xFF1B2A6B))))) {
+    Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFFEAF3FF), Color(0xFFD8E9FF), Color(0xFFF7FAFF))))) {
         Box(Modifier.size(340.dp).offset(120.dp, (-60).dp).background(Brush.radialGradient(listOf(Color(0x665EEAD4), Color.Transparent)), CircleShape))
-        Box(Modifier.size(320.dp).align(Alignment.BottomStart).offset((-90).dp, 80.dp).background(Brush.radialGradient(listOf(Color(0x66818CF8), Color.Transparent)), CircleShape))
+        Box(Modifier.size(320.dp).align(Alignment.BottomStart).offset((-90).dp, 80.dp).background(Brush.radialGradient(listOf(Color(0x5565A4FF), Color.Transparent)), CircleShape))
         content()
     }
 }
 
 @Composable fun GBtn(icon: ImageVector, desc: String, on: Boolean = false, onClick: () -> Unit) {
     Glass(Modifier.size(52.dp).clickable(onClick = onClick), 26.dp) {
-        Icon(icon, desc, tint = if (on) Accent else Color.White, modifier = Modifier.align(Alignment.Center).size(24.dp))
+        Icon(icon, desc, tint = if (on) Accent else Color(0xFF17315F), modifier = Modifier.align(Alignment.Center).size(24.dp))
     }
 }
 
 @Composable fun GChip(text: String, icon: ImageVector? = null, on: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
     Glass(Modifier.clickable(enabled = enabled, onClick = onClick), 22.dp) {
-        Row(Modifier.background(if (on) Color(0x405EEAD4) else Color.Transparent).padding(horizontal = 14.dp, vertical = 10.dp),
+        Row(Modifier.background(if (on) Color(0x331769F5) else Color.Transparent).padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            if (icon != null) { Icon(icon, null, tint = if (on) Accent else Color.White, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)) }
-            Text(text, color = if (on) Accent else Color.White, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium)
+            if (icon != null) { Icon(icon, null, tint = if (on) Accent else Color(0xFF17315F), modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)) }
+            Text(text, color = if (on) Accent else Color(0xFF17315F), fontWeight = if (on) FontWeight.Bold else FontWeight.Medium)
         }
     }
 }
@@ -131,15 +132,15 @@ val Soft = Color(0xB3FFFFFF)
         visualTransformation = if (pass) PasswordVisualTransformation() else VisualTransformation.None,
         shape = RoundedCornerShape(18.dp),
         colors = OutlinedTextFieldDefaults.colors(
-            focusedTextColor = Color.White, unfocusedTextColor = Color.White,
-            focusedBorderColor = Accent, unfocusedBorderColor = Color(0x66FFFFFF),
-            focusedLabelColor = Accent, unfocusedLabelColor = Soft,
-            focusedLeadingIconColor = Accent, unfocusedLeadingIconColor = Soft, cursorColor = Accent))
+            focusedTextColor = Color(0xFF10234B), unfocusedTextColor = Color(0xFF10234B),
+            focusedBorderColor = Accent, unfocusedBorderColor = Color(0xFFB7C9E5),
+            focusedLabelColor = Accent, unfocusedLabelColor = Color(0xFF526581),
+            focusedLeadingIconColor = Accent, unfocusedLeadingIconColor = Color(0xFF526581), cursorColor = Accent))
 }
 
 @Composable fun GAction(text: String, icon: ImageVector? = null, danger: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
     Button(onClick, Modifier.fillMaxWidth().height(54.dp), enabled = enabled, shape = RoundedCornerShape(27.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = if (danger) Color(0xFFF87171) else Accent, contentColor = Color(0xFF04201C))) {
+        colors = ButtonDefaults.buttonColors(containerColor = if (danger) Color(0xFFF87171) else Accent, contentColor = Color.White)) {
         if (icon != null) { Icon(icon, null); Spacer(Modifier.width(8.dp)) }
         Text(text, fontWeight = FontWeight.Bold, fontSize = 16.sp)
     }
@@ -161,7 +162,14 @@ fun newMap(ctx: Context) = MapView(ctx).apply {
     setMultiTouchControls(true); minZoomLevel = 3.0; maxZoomLevel = 19.0   // butun dunyo, tepadan ko'rinish
     zoomController.setVisibility(CustomZoomButtonsController.Visibility.NEVER)
     isTilesScaledToDpi = false // ko'cha xaritasi tiniqroq ko'rinadi
-    setTileSource(TileSourceFactory.MAPNIK); controller.setZoom(13.0); controller.setCenter(GeoPoint(41.3111, 69.2406))
+    setTileSource(TileSourceFactory.MAPNIK); controller.setZoom(13.0)
+    val hasLocation = ctx.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+        ctx.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+    val last = if (hasLocation) runCatching {
+        val lm = ctx.getSystemService(LocationManager::class.java)
+        lm.getLastKnownLocation(LocationManager.GPS_PROVIDER) ?: lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
+    }.getOrNull() else null
+    controller.setCenter(last?.let { GeoPoint(it.latitude, it.longitude) } ?: GeoPoint(0.0, 0.0))
 }
 
 fun addRoute(map: MapView, ctx: Context, route: JSONObject?) {
@@ -172,7 +180,7 @@ fun addRoute(map: MapView, ctx: Context, route: JSONObject?) {
     })
     st.forEachIndexed { i, s ->
         map.overlays.add(Marker(map).apply {
-            position = GeoPoint(s.getDouble("lat"), s.getDouble("lon")); title = s.getString("name")
+            position = GeoPoint(s.getDouble("lat"), s.getDouble("lon")); title = s.getString("name") + if (s.optString("time").isNotBlank()) " · " + s.optString("time") else ""
             icon = pill(ctx, "${i + 1}", 0xFF0F766E.toInt())
         })
     }
@@ -199,35 +207,100 @@ fun postWait(route: Int, p: GeoPoint) {
 @Composable fun Login(onOk: (String) -> Unit) {
     val sc = rememberCoroutineScope()
     var u by remember { mutableStateOf("") }; var p by remember { mutableStateOf("") }
-    var reg by remember { mutableStateOf(false) }; var msg by remember { mutableStateOf("") }
+    var reg by remember { mutableStateOf(false) }; var driverReg by remember { mutableStateOf(false) }
+    var busNumber by remember { mutableStateOf("") }
+    var phone by remember { mutableStateOf("") }
+    var otp by remember { mutableStateOf("") }
+    var verifyStep by remember { mutableStateOf(false) }
+    var msg by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     Backdrop {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(24.dp),
             verticalArrangement = Arrangement.Center) {
             Glass(Modifier.size(64.dp), 20.dp) { Icon(Icons.Rounded.DirectionsBus, null, tint = Accent, modifier = Modifier.align(Alignment.Center).size(34.dp)) }
             Spacer(Modifier.height(16.dp))
-            Text("Avtobusingiz qayerda?", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
-            Text("Avtobusni jonli xaritada kuzating", color = Soft)
-            Spacer(Modifier.height(24.dp))
+            Text("BusTracker", color = Color(0xFF10234B), fontSize = 32.sp, fontWeight = FontWeight.ExtraBold)
+            Text("Avtobus harakati nazorati", color = Soft, fontSize = 15.sp)
+            Spacer(Modifier.height(8.dp))
+            Text("Avtobusingiz qayerdaligini real vaqtda kuzating", color = Color(0xFF10234B), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(20.dp))
             Glass(Modifier.fillMaxWidth(), 30.dp) {
                 Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        GChip("Kirish", on = !reg) { reg = false; msg = "" }
-                        GChip("Ro'yxatdan o'tish", on = reg) { reg = true; msg = "" }
+                        GChip("Kirish", Icons.Rounded.Login, on = !reg) { reg = false; msg = "" }
+                        GChip("Ro'yxatdan o'tish", Icons.Rounded.PersonAdd, on = reg) { reg = true; msg = "" }
                     }
-                    GField(u, { u = it }, "Login", Icons.Rounded.Person)
-                    GField(p, { p = it }, "Parol", Icons.Rounded.Lock, pass = true)
-                    if (msg.isNotEmpty()) Text(msg, color = Color(0xFFFCA5A5))
-                    GAction(if (reg) "Yo'lovchi akkaunti yaratish" else "Kirish", enabled = !busy) {
-                        sc.launch {
-                            busy = true
-                            runCatching {
-                                io {
-                                    Api.signIn(u.trim(), p, reg)
-                                }
-                            }.onSuccess(onOk).onFailure { msg = it.message ?: "Xato" }
-                            busy = false
+                    if (reg) {
+                        Text("Kim sifatida ro'yxatdan o'tasiz?", color = Color(0xFF10234B), fontWeight = FontWeight.Bold)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            GChip("Yo'lovchi", Icons.Rounded.People, on = !driverReg) { driverReg = false; msg = "" }
+                            GChip("Haydovchi", Icons.Rounded.DirectionsBus, on = driverReg) { driverReg = true; msg = "" }
                         }
+                    }
+                    if (!verifyStep) {
+                        GField(u, { u = it }, "Login", Icons.Rounded.Person)
+                        GField(p, { p = it }, "Parol", Icons.Rounded.Lock, pass = true)
+                        if (reg) GField(phone, { phone = it }, "Telefon raqam (+998)", Icons.Rounded.Phone)
+                        if (reg && driverReg) GField(busNumber, { busNumber = it }, "Avtobus raqami", Icons.Rounded.DirectionsBus)
+                        if (msg.isNotEmpty()) Text(msg, color = if (msg.contains("SMS yuborildi", true)) Accent else Color(0xFFFCA5A5))
+                        GAction(
+                            if (!reg) "Kirish" else if (driverReg) "Haydovchi arizasini boshlash" else "Ro'yxatdan o'tish",
+                            enabled = !busy
+                        ) {
+                            sc.launch {
+                                busy = true
+                                runCatching {
+                                    io {
+                                        if (!reg) {
+                                            Api.signIn(u.trim(), p, false)
+                                        } else {
+                                            if (phone.isBlank()) throw Exception("Telefon raqamni kiriting")
+                                            if (driverReg && busNumber.isBlank()) throw Exception("Avtobus raqamini kiriting")
+                                            Api.signIn(u.trim(), p, true)
+                                            Api.sendPhoneOtp(phone)
+                                            "otp_sent"
+                                        }
+                                    }
+                                }.onSuccess { result ->
+                                    if (result == "otp_sent") {
+                                        verifyStep = true
+                                        msg = "SMS yuborildi. 6 xonali tasdiqlash kodini kiriting."
+                                    } else onOk(result)
+                                }.onFailure { msg = it.message ?: "Xato" }
+                                busy = false
+                            }
+                        }
+                    } else {
+                        Text("Telefon raqamingizga SMS kod yuborildi", color = Color.White, fontWeight = FontWeight.SemiBold)
+                        Text(phone, color = Accent)
+                        GField(otp, { otp = it.filter(Char::isDigit).take(6) }, "SMS tasdiqlash kodi", Icons.Rounded.Sms)
+                        if (msg.isNotEmpty()) Text(msg, color = if (msg.contains("yuborildi", true)) Accent else Color(0xFFFCA5A5))
+                        GAction("Kodni tasdiqlash", enabled = !busy) {
+                            sc.launch {
+                                busy = true
+                                runCatching {
+                                    io {
+                                        val role = Api.verifyPhoneOtp(phone, otp)
+                                        if (driverReg) {
+                                            Api.call("POST", "/driver/request", JSONObject().put("bus_number", busNumber.trim()))
+                                            Api.logout()
+                                            "pending"
+                                        } else role
+                                    }
+                                }.onSuccess { result ->
+                                    if (result == "pending") {
+                                        verifyStep = false; reg = false; driverReg = false
+                                        busNumber = ""; phone = ""; p = ""; otp = ""
+                                        msg = "Telefon tasdiqlandi. Haydovchilik arizasi admin tasdig'iga yuborildi."
+                                    } else onOk(result)
+                                }.onFailure { msg = it.message ?: "Kod noto'g'ri yoki muddati o'tgan" }
+                                busy = false
+                            }
+                        }
+                        Text("SMS kelmadimi? 60 soniyadan keyin qayta yuboring.", color = Soft, fontSize = 12.sp)
+                        Text("Raqamni o'zgartirish", color = Accent, modifier = Modifier.clickable {
+                            verifyStep = false; otp = ""; msg = ""; Api.logout()
+                        }.padding(vertical = 6.dp))
                     }
                 }
             }
@@ -246,7 +319,7 @@ fun postWait(route: Int, p: GeoPoint) {
     val sc = rememberCoroutineScope()
     var routes by remember { mutableStateOf(listOf<JSONObject>()) }
     var sel by remember { mutableStateOf(0) }
-    var sat by remember { mutableStateOf(true) }
+    var sat by remember { mutableStateOf(false) }
     var myPt by remember { mutableStateOf<GeoPoint?>(null) }
     var q by remember { mutableStateOf("") }
     var info by remember { mutableStateOf("") }
@@ -265,7 +338,7 @@ fun postWait(route: Int, p: GeoPoint) {
         val lm = ctx.getSystemService(LocationManager::class.java)
         val l = try { lm.getLastKnownLocation(LocationManager.GPS_PROVIDER) ?: lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER) }
                 catch (e: SecurityException) { null }
-        if (l == null) { info = "GPS topilmadi, xaritaga bosib belgilang"; return }
+        if (l == null) { info = "GPS signali topilmadi. Ochiq joyda qayta urinib ko'ring"; return }
         val p = GeoPoint(l.latitude, l.longitude); myPt = p; info = ""
         map.controller.setZoom(16.0); map.controller.animateTo(p); postWait(sel, p)
     }
@@ -273,6 +346,7 @@ fun postWait(route: Int, p: GeoPoint) {
         if (ok) { locate() } else { info = "GPS ruxsati berilmadi" }
     }
     LaunchedEffect(sat) { map.setTileSource(if (sat) SAT else TileSourceFactory.MAPNIK); map.invalidate() }
+    LaunchedEffect(Unit) { gps.launch(Manifest.permission.ACCESS_FINE_LOCATION) }
     LaunchedEffect(Unit) {
         runCatching { routes = loadRoutes(); if (routes.isNotEmpty()) sel = routes[0].getInt("id") }.onFailure { info = it.message ?: "Xato" }
     }
@@ -281,18 +355,14 @@ fun postWait(route: Int, p: GeoPoint) {
             runCatching {
                 val buses = io { (Api.call("GET", "/buses?route_id=$sel") as JSONArray).list() }
                 map.overlays.clear()
-                map.overlays.add(MapEventsOverlay(object : MapEventsReceiver {
-                    override fun singleTapConfirmedHelper(p: GeoPoint): Boolean { myPt = p; postWait(sel, p); return true }
-                    override fun longPressHelper(p: GeoPoint) = false
-                }))
                 addRoute(map, ctx, routes.firstOrNull { it.getInt("id") == sel })
                 val mp = myPt
                 var bestMin = -1; var bestM = Double.MAX_VALUE; var bestBus = ""
                 buses.forEach { b ->
                     val bp = GeoPoint(b.getDouble("lat"), b.getDouble("lon"))
                     map.overlays.add(Marker(map).apply {
-                        position = bp; title = "Avtobus ${b.getString("bus_number")} · ${b.getInt("speed")} km/soat"
-                        icon = pill(ctx, b.getString("bus_number"), 0xFFD97706.toInt())
+                        position = bp; title = "Avtobus ${b.getString("bus_number")} · ${routes.firstOrNull { it.getInt("id") == sel }?.optString("name", "Marshrut") ?: "Marshrut"} · ${b.getInt("speed")} km/soat"
+                        icon = pill(ctx, "🚌 ${b.getString("bus_number")}", 0xFFD97706.toInt())
                     })
                     if (mp != null) {
                         val m = bp.distanceToAsDouble(mp) * 1.3   // ko'cha bo'yicha taxminiy masofa
@@ -323,9 +393,9 @@ fun postWait(route: Int, p: GeoPoint) {
                         colors = TextFieldDefaults.colors(
                             focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
                             focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
-                            focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = Accent,
-                            focusedPlaceholderColor = Soft, unfocusedPlaceholderColor = Soft,
-                            focusedLeadingIconColor = Accent, unfocusedLeadingIconColor = Soft))
+                            focusedTextColor = Color(0xFF10234B), unfocusedTextColor = Color(0xFF10234B), cursorColor = Accent,
+                            focusedPlaceholderColor = Color(0xFF71829C), unfocusedPlaceholderColor = Color(0xFF71829C),
+                            focusedLeadingIconColor = Accent, unfocusedLeadingIconColor = Color(0xFF71829C)))
                 }
                 GBtn(Icons.AutoMirrored.Rounded.Logout, "Chiqish") { onLogout() }
             }
@@ -344,17 +414,17 @@ fun postWait(route: Int, p: GeoPoint) {
                             Icon(Icons.Rounded.Place, null, tint = Accent, modifier = Modifier.size(28.dp)); Spacer(Modifier.width(12.dp))
                             Column {
                                 Text("Qayerda turibsiz?", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                                Text("Xaritaga bosing yoki GPS tugmasini bosing", color = Soft, fontSize = 13.sp)
+                                Text("GPS tugmasini bosing — joylashuvingiz avtomatik aniqlanadi", color = Soft, fontSize = 13.sp)
                             }
                         }
                     } else {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(eta ?: "", color = Accent, fontWeight = FontWeight.Bold, fontSize = 24.sp)
-                                if (etaSub.isNotEmpty()) Text(etaSub, color = Color.White)
+                                if (etaSub.isNotEmpty()) Text(etaSub, color = Soft)
                             }
                             IconButton({ myPt = null; Thread { runCatching { Api.call("DELETE", "/passenger/wait") } }.start() }) {
-                                Icon(Icons.Rounded.Close, "Belgini olib tashlash", tint = Color.White)
+                                Icon(Icons.Rounded.Close, "Belgini olib tashlash", tint = Color(0xFF17315F))
                             }
                         }
                     }
@@ -479,13 +549,18 @@ fun postWait(route: Int, p: GeoPoint) {
 @Composable fun Admin(onLogout: () -> Unit) {
     val sc = rememberCoroutineScope()
     var users by remember { mutableStateOf(listOf<JSONObject>()) }
+    var requests by remember { mutableStateOf(listOf<JSONObject>()) }
     var routes by remember { mutableStateOf(listOf<JSONObject>()) }
     var tab by remember { mutableStateOf(0) }
     var msg by remember { mutableStateOf("") }
     var u by remember { mutableStateOf("") }; var p by remember { mutableStateOf("") }; var bn by remember { mutableStateOf("") }
     var rn by remember { mutableStateOf("") }; var st by remember { mutableStateOf("") }
     fun refresh() = sc.launch {
-        runCatching { users = io { (Api.call("GET", "/admin/users") as JSONArray).list() }; routes = loadRoutes() }
+        runCatching {
+            users = io { (Api.call("GET", "/admin/users") as JSONArray).list() }
+            requests = io { (Api.call("GET", "/admin/driver-requests") as JSONObject).getJSONArray("requests").list() }
+            routes = loadRoutes()
+        }
             .onFailure { msg = it.message ?: "Xato" }
     }
     fun act(f: () -> Any) = sc.launch { msg = ""; runCatching { io(f) }.onFailure { msg = it.message ?: "Xato" }; refresh() }
@@ -523,6 +598,23 @@ fun postWait(route: Int, p: GeoPoint) {
                     }
                 }
                 Glass(Modifier.fillMaxWidth(), 28.dp) {
+                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("Haydovchilik arizalari · ${requests.size}", color = Color.White, fontWeight = FontWeight.Bold)
+                        if (requests.isEmpty()) Text("Kutilayotgan arizalar yo'q", color = Soft, fontSize = 13.sp)
+                        requests.forEach { req ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("Avtobus: ${req.optString("bus_number")}", color = Color.White)
+                                    Text("Haydovchi: ${users.firstOrNull { it.optString("id") == req.optString("user_id") }?.optString("username") ?: req.optString("user_id").take(8)}", color = Soft, fontSize = 11.sp)
+                                }
+                                TextButton(onClick = { act {
+                                    Api.call("POST", "/admin/driver-requests/${req.getString("id")}/approve")
+                                } }) { Text("Tasdiqlash", color = Accent) }
+                            }
+                        }
+                    }
+                }
+                Glass(Modifier.fillMaxWidth(), 28.dp) {
                     Column(Modifier.padding(18.dp)) {
                         Text("Foydalanuvchilar", color = Color.White, fontWeight = FontWeight.Bold)
                         users.forEach { r ->
@@ -545,14 +637,14 @@ fun postWait(route: Int, p: GeoPoint) {
                     Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text("Yangi marshrut", color = Color.White, fontWeight = FontWeight.Bold)
                         GField(rn, { rn = it }, "Marshrut nomi (masalan 12)", Icons.Rounded.DirectionsBus)
-                        GField(st, { st = it }, "Bekatlar: har qatorda nom,lat,lon", Icons.Rounded.Place, lines = 4)
+                        GField(st, { st = it }, "Bekatlar: nom,lat,lon,vaqt (har qatorda)", Icons.Rounded.Place, lines = 4)
                         if (msg.isNotEmpty()) Text(msg, color = Color(0xFFFCA5A5))
                         GAction("Marshrut qo'shish", Icons.Rounded.Add) {
                             act {
                                 val arr = JSONArray()
                                 st.lines().filter { it.isNotBlank() }.forEach { l ->
                                     val x = l.split(",").map { it.trim() }
-                                    arr.put(JSONObject().put("name", x[0]).put("lat", x[1].toDouble()).put("lon", x[2].toDouble()))
+                                    arr.put(JSONObject().put("name", x[0]).put("lat", x[1].toDouble()).put("lon", x[2].toDouble()).put("time", x.getOrNull(3) ?: ""))
                                 }
                                 Api.call("POST", "/admin/routes", JSONObject().put("name", rn).put("stops", arr))
                             }
